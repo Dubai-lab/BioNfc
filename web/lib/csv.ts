@@ -51,3 +51,17 @@ export function csvToRecords(text: string): { records: { line: number; values: R
   });
   return { records, unknownHeaders, missing };
 }
+
+/**
+ * Rows → CSV text (RFC 4180, CRLF, with a UTF-8 BOM so Excel shows accents correctly).
+ * Text cells starting with = + - @ get a leading apostrophe so a spreadsheet never runs them as formulas.
+ */
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  const cell = (v: string | number | null | undefined) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return String(v);
+    const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}

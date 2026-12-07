@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { PageHeader } from "@/components/app-shell";
 import { Empty, Panel } from "@/components/stat";
 import { StatusBadge } from "@/components/status-badge";
@@ -24,8 +26,10 @@ interface Row {
   class_sessions: { session_date: string; course_id: string; courses: { code: string; name: string } | null } | null;
 }
 
-export default async function StudentHome() {
+export default async function StudentHome({ searchParams }: PageProps<"/student">) {
   const profile = await requireRole("student");
+  const sp = await searchParams;
+  const courseFilter = typeof sp.course === "string" ? sp.course : null;
   const supabase = await getServerSupabase();
   const settings = await getGlobalSettings(supabase);
 
@@ -52,11 +56,14 @@ export default async function StudentHome() {
     })
     .sort((a, b) => a.code.localeCompare(b.code));
 
+  const shown = courseFilter ? rows.filter((r) => r.class_sessions?.course_id === courseFilter) : rows;
+  const shownCourse = perCourse.find((c) => c.id === courseFilter);
   const underReview = rows.filter((r) => r.suspected_proxy && r.proxy_review === "pending").length;
 
   return (
     <>
       <PasswordChangedToast />
+      <LiveRefresh channel={`student:${profile.id}`} sources={[{ table: "attendance_records", filter: `student_id=eq.${profile.id}` }]} />
       <PageHeader
         title={profile.full_name}
         description={[student.data?.reg_number, student.data?.programme, student.data?.year_of_study ? `Year ${student.data.year_of_study}` : null].filter(Boolean).join(" · ")}
@@ -88,7 +95,8 @@ export default async function StudentHome() {
                   <li key={c.id} className="border-t border-border/70 px-4 py-3 first:border-t-0">
                     <div className="flex items-baseline justify-between gap-4">
                       <span className="text-sm">
-                        <span className="font-mono text-xs text-muted-foreground">{c.code}</span> <span className="font-medium">{c.name}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{c.code}</span>{" "}
+                        <Link href={courseFilter === c.id ? "/student" : `/student?course=${c.id}`} scroll={false} className={cn("font-medium underline-offset-4 hover:underline", courseFilter === c.id && "underline")}>{c.name}</Link>
                       </span>
                       <span className={cn("font-mono text-sm nums", low && "font-medium text-proxy")}>{c.pct === null ? "—" : `${c.pct}%`}</span>
                     </div>
@@ -106,8 +114,11 @@ export default async function StudentHome() {
           )}
         </Panel>
 
-        <Panel title="History">
-          {rows.length === 0 ? (
+        <Panel
+          title={shownCourse ? `History: ${shownCourse.code} ${shownCourse.name}` : "History"}
+          action={shownCourse ? <Link href="/student" scroll={false} className="text-xs text-muted-foreground underline underline-offset-4">All courses</Link> : undefined}
+        >
+          {shown.length === 0 ? (
             <Empty>No attendance recorded yet.</Empty>
           ) : (
             <div className="overflow-x-auto">
@@ -122,7 +133,7 @@ export default async function StudentHome() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
+                  {shown.map((r) => {
                     const st = effectiveStatus(r);
                     return (
                       <tr key={r.id} className="border-t border-border/70">

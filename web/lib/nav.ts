@@ -13,6 +13,10 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/settings", label: "Settings" },
     { href: "/dev/simulator", label: "Device simulator" },
   ],
-  instructor: [{ href: "/instructor", label: "Today" }],
+  instructor: [
+    { href: "/instructor", label: "Today" },
+    { href: "/instructor/courses", label: "My courses" },
+    { href: "/instructor/reviews", label: "Proxy reviews" },
+  ],
   student: [{ href: "/student", label: "My attendance" }],
 };

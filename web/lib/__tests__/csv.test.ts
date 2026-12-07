@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvToRecords, parseCsv } from "../csv";
+import { csvToRecords, parseCsv, toCsv } from "../csv";
 
 describe("CSV import", () => {
   it("reads quotes, escaped quotes, commas and newlines inside quotes, CRLF and a BOM", () => {
@@ -20,5 +20,19 @@ describe("CSV import", () => {
 
   it("reports required columns that are missing", () => {
     expect(csvToRecords("name,phone\nA,1").missing).toEqual(["reg_number", "email"]);
+  });
+});
+
+describe("toCsv", () => {
+  it("quotes commas, quotes and newlines, and adds a BOM", () => {
+    const out = toCsv([["name", "note"], ["Mugisha, Jean", 'said "hi"\nbye']]);
+    expect(out).toBe('﻿name,note\r\n"Mugisha, Jean","said ""hi""\nbye"\r\n');
+  });
+  it("neutralises formulas but keeps numbers", () => {
+    expect(toCsv([["=HYPERLINK(1)", "-5", -5, "@x", null]])).toBe("﻿'=HYPERLINK(1),'-5,-5,'@x,\r\n");
+  });
+  it("round-trips through the parser", () => {
+    const rows = [["a", "b, c"], ["x\"y", "z"]];
+    expect(parseCsv(toCsv(rows).slice(1))).toEqual(rows);
   });
 });

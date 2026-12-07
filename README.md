@@ -116,6 +116,19 @@ npm run sim -- demo --date 2027-01-11          # a full class, then cleans up (-
 | Devices | Rooms and devices. A new device's key is shown **once**; "New key" replaces it and the old key stops working at once. Commands: sync time, download roster, restart, erase the sensor (type `EMPTY`). Disabling a device makes the server refuse it. |
 | Settings | Check-in windows and verification settings (rate, timeout, rapid-tap window, flagged sessions). |
 
+## Instructor and student portals
+
+| Who | Page | What it does |
+|---|---|---|
+| Instructor | Today | Today's classes; a "Live" banner links to the class that is open now. |
+| Instructor | Live session | Students appear as they tap (Supabase Realtime): on time, late, not here, suspected proxy, checked out, plus the reader's activity. While the class is open: set the check-out time, switch high security, or **close the class from the website** when the reader is down. After closing: **Adjust** a student's status with a reason. |
+| Instructor | My courses | Sessions held, teaching time, each student's attendance %, and **Export CSV** (one column per session). |
+| Instructor | Proxy reviews | Failed fingerprint checks in their own classes; confirm or clear with a note. |
+| Student | My attendance | % per course and overall, a warning below the threshold, history filterable by course, and records under proxy review. Updates live. |
+
+Admins see the same live session page at `/admin/sessions/<id>` (linked from the dashboard's today table).
+Everything done on the website goes through the same rules engine as the reader and is audit-logged with `via: "web"`.
+
 ### Adding a real device
 
 1. Devices → **Add device**, choose its room, copy the key.

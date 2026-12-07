@@ -9,19 +9,21 @@ export type ActionResult<T = undefined> = { ok: true; message?: string; data?: T
 
 export class ActionError extends Error {}
 
-/** The signed-in admin, or an ActionError. Server actions are public endpoints, so every one calls this first. */
-export async function requireAdminActor(): Promise<Profile> {
+/** The signed-in user if their role is allowed, or an ActionError. Server actions are public endpoints, so every one calls this first. */
+export async function requireActor(roles: Profile["role"][]): Promise<Profile> {
   const p = await getCurrentProfile();
   if (!p || !p.active) throw new ActionError("Your session has ended. Sign in again.");
-  if (p.role !== "admin") throw new ActionError("Only an administrator can do this.");
+  if (!roles.includes(p.role)) throw new ActionError(roles.length === 1 && roles[0] === "admin" ? "Only an administrator can do this." : "You are not allowed to do this.");
   if (p.must_change_password) throw new ActionError("Choose a new password first.");
   return p;
 }
 
+export const requireAdminActor = () => requireActor(["admin"]);
+
 /** Runs an action body and turns known failures into { ok: false, error } (unknown ones are logged). */
-export async function act<T>(label: string, body: (actor: Profile) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+export async function actAs<T>(roles: Profile["role"][], label: string, body: (actor: Profile) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
-    const actor = await requireAdminActor();
+    const actor = await requireActor(roles);
     return await body(actor);
   } catch (err) {
     if (err instanceof ActionError) return { ok: false, error: err.message };
@@ -29,10 +31,13 @@ export async function act<T>(label: string, body: (actor: Profile) => Promise<Ac
       const i = err.issues[0];
       return { ok: false, error: i ? `${i.message}${i.path.length ? ` (${i.path.join(".")})` : ""}` : "Check the form." };
     }
-    console.error(`[admin:${label}]`, err);
+    console.error(`[action:${label}]`, err);
     return { ok: false, error: "Something went wrong on the server. Nothing was changed; try again." };
   }
 }
+
+/** Admin-only action (every page under /admin). */
+export const act = <T,>(label: string, body: (actor: Profile) => Promise<ActionResult<T>>) => actAs(["admin"], label, body);
 
 /** Postgres error → readable sentence (unique violations name the field). */
 export function dbError(e: { code?: string; message: string; details?: string | null }, what: Record<string, string> = {}): never {

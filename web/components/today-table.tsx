@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { SessionBadge } from "@/components/status-badge";
 import { Empty } from "@/components/stat";
 import type { TodayClass } from "@/lib/queries/today";
 import { fmtTime } from "@/lib/time";
 
-export function TodayTable({ classes, showInstructor }: { classes: TodayClass[]; showInstructor?: boolean }) {
+/** `sessionBase` (e.g. "/instructor/sessions") turns classes that have a session into links to its live page. */
+export function TodayTable({ classes, showInstructor, sessionBase }: { classes: TodayClass[]; showInstructor?: boolean; sessionBase?: string }) {
   if (classes.length === 0) return <Empty>No classes on the timetable today.</Empty>;
   return (
     <div className="overflow-x-auto">
@@ -25,7 +27,11 @@ export function TodayTable({ classes, showInstructor }: { classes: TodayClass[];
               </td>
               <td className="px-4 py-3">
                 <span className="font-mono text-xs text-muted-foreground">{c.code}</span>{" "}
-                <span className="font-medium">{c.name}</span>
+                {sessionBase && c.session ? (
+                  <Link href={`${sessionBase}/${c.session.id}`} className="font-medium underline-offset-4 hover:underline">{c.name}</Link>
+                ) : (
+                  <span className="font-medium">{c.name}</span>
+                )}
               </td>
               {showInstructor && <td className="px-4 py-3 text-muted-foreground">{c.instructor ?? "—"}</td>}
               <td className="px-4 py-3 text-muted-foreground">{c.room ?? "—"}</td>

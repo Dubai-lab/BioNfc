@@ -62,7 +62,7 @@ export default async function AdminDashboard() {
 
       <div className="mt-10 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel title="Today's classes">
-          <TodayTable classes={today} showInstructor />
+          <TodayTable classes={today} showInstructor sessionBase="/admin/sessions" />
         </Panel>
 
         <div className="grid content-start gap-6">

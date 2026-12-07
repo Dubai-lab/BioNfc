@@ -42,6 +42,8 @@ export interface PersistCtx {
   actorId: string | null;
   /** The scan_events row that caused these effects (linked to pending verifications). */
   scanEventId?: string | null;
+  /** Merged into the audit entries of session changes, e.g. { via: "web" } for actions taken on the website. */
+  auditExtra?: Record<string, unknown>;
 }
 
 /**
@@ -92,7 +94,7 @@ export async function persistEffects(db: SupabaseClient, ctx: PersistCtx, effect
           : "checkoutFrom" in e.patch ? "session.set_checkout" : "highSecurity" in e.patch ? "session.high_security" : "session.update";
         audits.push({
           actor_id: e.patch.closedBy === "system" ? null : ctx.actorId, action, entity: "class_session", entity_id: e.sessionId,
-          after: JSON.parse(JSON.stringify(e.patch)),
+          after: { ...JSON.parse(JSON.stringify(e.patch)), ...ctx.auditExtra },
         });
         break;
       }
