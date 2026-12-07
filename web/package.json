@@ -16,7 +16,8 @@
     "seed": "tsx scripts/seed.ts",
     "check:rls": "tsx scripts/check-rls.mts",
     "test:coverage": "vitest run --coverage --coverage.include=lib/attendance/** --coverage.exclude=**/__tests__/**",
-    "test:api": "vitest run --config vitest.int.config.ts"
+    "test:api": "vitest run --config vitest.int.config.ts",
+    "sim": "tsx scripts/sim.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

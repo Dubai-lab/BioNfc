@@ -116,3 +116,18 @@
   /* tabular figures for times, counts and percentages */
   .nums { font-variant-numeric: tabular-nums; }
 }
+
+/* device simulator: buzzer flash and the slow green blink while waiting for a finger */
+@keyframes sim-beep {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes sim-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+.sim-beep { animation: sim-beep 0.9s ease-out forwards; }
+.sim-blink { animation: sim-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sim-blink { animation: none; }
+}

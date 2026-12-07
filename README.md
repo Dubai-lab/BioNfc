@@ -46,7 +46,7 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 |---|---|
 | `npm run dev` | Development server |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Vitest unit tests for the rules engine (77 tests) |
+| `npm test` | Vitest unit tests: rules engine and device offline mode (87 tests) |
 | `npm run test:coverage` | Same, with a coverage report |
 | `npm run db:migrate` | Apply new files from `supabase/migrations/` (each runs once) |
 | `npm run db:migrate -- --list` | Show applied / pending migrations |
@@ -54,6 +54,7 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 | `npm run mail:test` | Send one test email to `SMTP_USER` |
 | `npm run seed` | Reset demo data; prints logins and saves the device key as `SIM_DEVICE_KEY` |
 | `npm run check:rls` | Sign in as each role and count what RLS lets it see |
+| `npm run sim -- demo --date 2027-01-11` | Command-line device: runs a whole class against the API, then removes it (see below) |
 | `npm run test:api` | Device API integration tests (15) against the running dev server and database; cleans up after itself |
 
 ## Device API
@@ -71,6 +72,38 @@ curl -s -H "X-Device-Key: $KEY" http://localhost:3000/api/device/config | head -
 
 With `DEV_TEST_CLOCK=true` (development only), the headers `X-Test-Clock` (pretend time) and
 `X-Force-Verify: 1` are accepted, so you can test any class time. They are ignored in production.
+
+## Device simulator (testing without the hardware)
+
+Sign in as the admin and open **Device simulator** (`/dev/simulator`). It is a software copy of
+the classroom device and calls the real `/api/device/*` endpoints, so everything it does is
+saved like a real scan.
+
+- **LCD, LEDs, buzzer and keypad** behave like the ESP32 firmware: `*` opens the instructor
+  menu (scan a finger, then `1200#` for the check-out time or `9#` for high security).
+- **People at the reader**: tap anyone's card or scan their finger, or type any card UID. When
+  the device asks for a fingerprint, choose the card owner (verified), someone else (borrowed
+  card → suspected proxy), "finger not in sensor", or "no finger" (time out).
+- **Device clock** (development only): set any date and time, e.g. a Monday at 07:55, to test the
+  check-in windows. **Force verification** makes every card tap ask for a finger.
+- **Go offline**: the device decides with the same rules engine, using its saved `/config`, and
+  queues events in the browser (as the ESP32 does on its SD card). **Go online** sends the queue
+  to `/events/batch` and shows how the server re-checked each event.
+- **Commands from the website** (enroll fingerprint, read card, delete…) arrive here; finish them
+  with success or failure.
+- **Requests** lists every call with the server's reply and the response time.
+
+The device key never reaches the browser: the page talks to `/api/sim/call`, which adds the key
+on the server. The seeded device uses `SIM_DEVICE_KEY`; for another device, paste its key once.
+
+Command line, same endpoints (`npm run dev` must be running):
+
+```bash
+npm run sim -- config
+npm run sim -- tap A1B2C3D4 --date 2027-01-11 --at 08:03 --force
+npm run sim -- finger 2 --date 2027-01-11 --at 07:58
+npm run sim -- demo --date 2027-01-11          # a full class, then cleans up (--keep to keep it)
+```
 
 ## Accounts and email
 

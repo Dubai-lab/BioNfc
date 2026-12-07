@@ -45,17 +45,35 @@ export interface PersistCtx {
 }
 
 /**
- * Writes the engine's effects to Postgres, in order. Returns the alerts that were
- * newly stored so the caller can send emails after responding.
+ * Writes the engine's effects to Postgres. Returns the alerts that were newly stored so the
+ * caller can send emails after responding.
+ *
+ * Session writes (open / update) are barriers: everything before them is finished first, and
+ * everything after can rely on the session row. Between barriers the other writes run in
+ * parallel "lanes"; writes to the same table stay in order within their lane. This keeps a
+ * suspected-proxy verification at ~3 database round trips instead of ~7.
  */
 export async function persistEffects(db: SupabaseClient, ctx: PersistCtx, effects: Effect[]): Promise<AlertEffect[]> {
   const stored: AlertEffect[] = [];
   const attendance = new Map<string, Attendance>(); // last state per (session, student) wins
   const audits: Record<string, unknown>[] = []; // written in one insert at the end
+  const lanes = new Map<string, Promise<void>>();
 
-  for (const e of effects) {
+  const enqueue = (lane: string, task: () => Promise<void>) => {
+    const p = (lanes.get(lane) ?? Promise.resolve()).then(task);
+    p.catch(() => undefined); // reported when drained; avoids an unhandled-rejection warning meanwhile
+    lanes.set(lane, p);
+  };
+  const drain = async () => {
+    const all = [...lanes.values()];
+    lanes.clear();
+    await Promise.all(all);
+  };
+
+  for (const [i, e] of effects.entries()) {
     switch (e.type) {
       case "session_open": {
+        await drain();
         const s = e.session;
         await ok("open session", db.from("class_sessions").insert({
           id: s.id, course_id: s.courseId, timetable_slot_id: s.slotId, room_id: ctx.roomId, device_id: ctx.deviceId,
@@ -67,6 +85,7 @@ export async function persistEffects(db: SupabaseClient, ctx: PersistCtx, effect
         break;
       }
       case "session_update": {
+        await drain();
         await flushAttendance(db, attendance); // attendance may reference the session's new state
         await ok("update session", db.from("class_sessions").update(sessionPatchToRow(e.patch, ctx.actorId)).eq("id", e.sessionId));
         const action = e.patch.closedAt ? (e.patch.closedBy === "system" ? "session.auto_close" : "session.close")
@@ -82,35 +101,43 @@ export async function persistEffects(db: SupabaseClient, ctx: PersistCtx, effect
         break;
       case "pending_create": {
         const p = e.pending;
-        await ok("pending", db.from("pending_verifications").insert({
+        enqueue("pending", () => ok("pending", db.from("pending_verifications").insert({
           id: p.id, token: p.token, device_id: ctx.deviceId, session_id: p.sessionId, card_uid: p.cardUid, expected_profile_id: p.studentId,
           scan_kind: p.kind, scan_at: iso(p.scanAt), check_in_status: p.checkInStatus, reasons: p.reasons,
           scan_event_id: ctx.scanEventId ?? null, expires_at: iso(p.expiresAt),
-        }));
+        })));
         break;
       }
       case "pending_resolve":
-        await ok("resolve pending", db.from("pending_verifications").update({ resolved: true, resolved_at: new Date().toISOString(), outcome: e.outcome }).eq("id", e.pendingId));
+        enqueue("pending", () => ok("resolve pending", db.from("pending_verifications").update({ resolved: true, resolved_at: new Date().toISOString(), outcome: e.outcome }).eq("id", e.pendingId)));
         break;
       case "card_flag_set":
-        await ok("clear flag", db.from("card_flags").update({ remaining_sessions: 0 }).eq("card_uid", e.flag.cardUid).gt("remaining_sessions", 0));
-        await ok("set flag", db.from("card_flags").insert({ card_uid: e.flag.cardUid, profile_id: e.flag.studentId || null, reason: "suspected_proxy", remaining_sessions: e.flag.remainingSessions }));
+        enqueue("flags", async () => {
+          await ok("clear flag", db.from("card_flags").update({ remaining_sessions: 0 }).eq("card_uid", e.flag.cardUid).gt("remaining_sessions", 0));
+          await ok("set flag", db.from("card_flags").insert({ card_uid: e.flag.cardUid, profile_id: e.flag.studentId || null, reason: "suspected_proxy", remaining_sessions: e.flag.remainingSessions }));
+        });
         break;
-      case "card_flag_consume": {
-        const { data, error } = await db.from("card_flags").select("id, remaining_sessions").eq("card_uid", e.cardUid).gt("remaining_sessions", 0).order("created_at", { ascending: false }).limit(1);
-        if (error) throw new Error(`consume flag: ${error.message}`);
-        if (data?.[0]) await ok("consume flag", db.from("card_flags").update({ remaining_sessions: data[0].remaining_sessions - 1 }).eq("id", data[0].id));
+      case "card_flag_consume":
+        enqueue("flags", async () => {
+          const { data, error } = await db.from("card_flags").select("id, remaining_sessions").eq("card_uid", e.cardUid).gt("remaining_sessions", 0).order("created_at", { ascending: false }).limit(1);
+          if (error) throw new Error(`consume flag: ${error.message}`);
+          if (data?.[0]) await ok("consume flag", db.from("card_flags").update({ remaining_sessions: data[0].remaining_sessions - 1 }).eq("id", data[0].id));
+        });
         break;
-      }
       case "recent_tap":
         break; // derived from scan_events
       case "alert":
-        if (await storeAlert(db, e.alert)) stored.push(e.alert);
+        enqueue(`alert:${i}`, async () => {
+          if (await storeAlert(db, e.alert)) stored.push(e.alert);
+        });
         break;
     }
   }
-  await flushAttendance(db, attendance);
-  if (audits.length) await ok("audit", db.from("audit_log").insert(audits));
+  await drain();
+  await Promise.all([
+    flushAttendance(db, attendance),
+    audits.length ? ok("audit", db.from("audit_log").insert(audits)) : Promise.resolve(),
+  ]);
   return stored;
 }
 
