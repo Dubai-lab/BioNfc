@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-serif);
+  --font-serif: var(--font-serif);
+  --color-ok: var(--ok);
+  --color-late: var(--late);
+  --color-proxy: var(--proxy);
+  --color-lcd-bg: var(--lcd-bg);
+  --color-lcd-ink: var(--lcd-ink);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Paper + ink. One accent (deep green), status colours used sparingly. */
+  --background: #f6f4ef;
+  --foreground: #1c1917;
+  --card: #fffdf9;
+  --card-foreground: #1c1917;
+  --popover: #fffdf9;
+  --popover-foreground: #1c1917;
+  --primary: #1d4d3e;
+  --primary-foreground: #f6f4ef;
+  --secondary: #ebe7dd;
+  --secondary-foreground: #1c1917;
+  --muted: #ece8df;
+  --muted-foreground: #5f5a52;
+  --accent: #e6e1d5;
+  --accent-foreground: #1c1917;
+  --destructive: #b3261e;
+  --border: #dcd6ca;
+  --input: #cfc8ba;
+  --ring: #1d4d3e;
+  --chart-1: #1d4d3e;
+  --chart-2: #a16207;
+  --chart-3: #b3261e;
+  --chart-4: #5f5a52;
+  --chart-5: #9c9589;
+  --radius: 0.375rem;
+  --sidebar: #efece5;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: #1d4d3e;
+  --sidebar-primary-foreground: #f6f4ef;
+  --sidebar-accent: #e4dfd3;
+  --sidebar-accent-foreground: #1c1917;
+  --sidebar-border: #dcd6ca;
+  --sidebar-ring: #1d4d3e;
+
+  /* attendance status */
+  --ok: #2f6b4f;
+  --late: #a16207;
+  --proxy: #b3261e;
+  --lcd-bg: #9fb83a;
+  --lcd-ink: #1f2a0c;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer components {
+  /* tabular figures for times, counts and percentages */
+  .nums { font-variant-numeric: tabular-nums; }
+}

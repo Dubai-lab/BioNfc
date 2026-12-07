@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# deps / build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# firmware
+firmware/.pio/
+firmware/.vscode/
+firmware/src/secrets.h
+
+# os / editor
+.DS_Store
+*.log
