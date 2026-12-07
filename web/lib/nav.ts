@@ -5,6 +5,12 @@ import type { Role } from "@/lib/types";
 export const NAV: Record<Role, NavItem[]> = {
   admin: [
     { href: "/admin", label: "Dashboard" },
+    { href: "/admin/people", label: "People" },
+    { href: "/admin/courses", label: "Courses" },
+    { href: "/admin/timetable", label: "Timetable" },
+    { href: "/admin/proxy", label: "Proxy review" },
+    { href: "/admin/devices", label: "Devices" },
+    { href: "/admin/settings", label: "Settings" },
     { href: "/dev/simulator", label: "Device simulator" },
   ],
   instructor: [{ href: "/instructor", label: "Today" }],

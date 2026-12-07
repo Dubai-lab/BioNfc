@@ -28,7 +28,7 @@ const isDeliverable = (to: string) => !/@([a-z0-9-]+\.)*(test|example|invalid|lo
  * Queue an email in email_outbox and try to send it straight away.
  * If Gmail refuses (daily limit, network), it stays queued and flushOutbox() retries later.
  */
-export async function queueEmail(msg: { to: string; subject: string; html: string; text: string }) {
+export async function queueEmail(msg: { to: string; subject: string; html: string; text: string }, opts: { sendNow?: boolean } = {}) {
   if (!isDeliverable(msg.to)) return { queued: false, sent: false };
   const admin = getAdminSupabase();
   const { data, error } = await admin
@@ -37,6 +37,7 @@ export async function queueEmail(msg: { to: string; subject: string; html: strin
     .select("id")
     .single();
   if (error) throw new Error(`Could not queue email: ${error.message}`);
+  if (opts.sendNow === false) return { queued: true, sent: false }; // bulk: flushOutbox() sends it
   const sent = await deliver(data.id, msg);
   return { queued: true, sent };
 }

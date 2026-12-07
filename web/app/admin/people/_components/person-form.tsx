@@ -1,0 +1,128 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field, Select } from "@/components/field";
+import { createPerson, updatePerson } from "../actions";
+import { emptyPerson, personSchema, type PersonValues } from "../schema";
+
+export type { PersonValues };
+
+/** Add (no id) or edit (id) one person. The role can only be chosen when adding. */
+export function PersonForm({ id, initial }: { id?: string; initial: PersonValues }) {
+  const [v, setV] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [created, setCreated] = useState<{ id: string; tempPassword: string; emailed: boolean; name: string } | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const set = (k: keyof PersonValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const check = personSchema.safeParse(v);
+    if (!check.success) {
+      setErrors(Object.fromEntries(check.error.issues.map((i) => [String(i.path[0]), i.message])));
+      return;
+    }
+    setErrors({});
+    start(async () => {
+      try {
+        if (id) {
+          const r = await updatePerson(id, v);
+          if (!r.ok) return void toast.error(r.error);
+          toast.success(r.message ?? "Saved.");
+          router.refresh();
+        } else {
+          const r = await createPerson(v);
+          if (!r.ok) return void toast.error(r.error);
+          toast.success(r.message ?? "Account created.");
+          setCreated({ ...r.data!, name: v.full_name });
+        }
+      } catch {
+        toast.error("Could not reach the server. Check your connection and try again.");
+      }
+    });
+  }
+
+  if (created) {
+    return (
+      <div className="max-w-xl rounded-md border border-border bg-card p-5">
+        <h2 className="font-medium">{created.name} can now sign in</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {created.emailed ? "The welcome email has been sent. " : "The welcome email is queued. "}
+          If it doesn&apos;t arrive, give this temporary password in person. It is shown only now, and must be changed at first sign-in.
+        </p>
+        <p className="mt-4 inline-block rounded-md border border-border bg-muted px-3 py-2 font-mono text-lg tracking-wide select-all">{created.tempPassword}</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href={`/admin/people/${created.id}`} className={buttonVariants()}>Assign card and fingerprint</Link>
+          <Button variant="outline" onClick={() => { setCreated(null); setV(emptyPerson(v.role)); }}>Add another</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const err = (k: string) => (errors[k] ? <span className="text-destructive">{errors[k]}</span> : undefined);
+
+  return (
+    <form onSubmit={submit} className="grid max-w-2xl gap-5" noValidate>
+      {!id && (
+        <Field label="Role" htmlFor="role">
+          <Select id="role" value={v.role} onChange={set("role")} className="h-9 w-56">
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+            <option value="admin">Administrator</option>
+          </Select>
+        </Field>
+      )}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Full name" htmlFor="full_name" hint={err("full_name") ?? "As it should appear on the LCD, e.g. Jean Mugisha"}>
+          <Input id="full_name" value={v.full_name} onChange={set("full_name")} className="h-9" aria-invalid={!!errors.full_name} autoComplete="off" />
+        </Field>
+        <Field label="Email" htmlFor="email" hint={err("email") ?? "Login, welcome email and password resets"}>
+          <Input id="email" type="email" value={v.email} onChange={set("email")} className="h-9" aria-invalid={!!errors.email} autoComplete="off" />
+        </Field>
+      </div>
+
+      {v.role === "student" && (
+        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_8rem]">
+          <Field label="Registration number" htmlFor="reg_number" hint={err("reg_number") ?? "Also used to sign in"}>
+            <Input id="reg_number" value={v.reg_number} onChange={set("reg_number")} placeholder="2022/BSE/001" className="h-9 font-mono uppercase placeholder:normal-case" aria-invalid={!!errors.reg_number} />
+          </Field>
+          <Field label="Programme" htmlFor="programme" hint={err("programme")}>
+            <Input id="programme" value={v.programme} onChange={set("programme")} placeholder="Software Engineering" className="h-9" />
+          </Field>
+          <Field label="Year" htmlFor="year_of_study" hint={err("year_of_study")}>
+            <Input id="year_of_study" inputMode="numeric" value={v.year_of_study} onChange={set("year_of_study")} className="h-9" aria-invalid={!!errors.year_of_study} />
+          </Field>
+        </div>
+      )}
+      {v.role === "instructor" && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Staff number" htmlFor="staff_number" hint={err("staff_number") ?? "Also used to sign in"}>
+            <Input id="staff_number" value={v.staff_number} onChange={set("staff_number")} placeholder="STF/014" className="h-9 font-mono uppercase placeholder:normal-case" aria-invalid={!!errors.staff_number} />
+          </Field>
+          <Field label="Department" htmlFor="department" hint={err("department")}>
+            <Input id="department" value={v.department} onChange={set("department")} className="h-9" />
+          </Field>
+        </div>
+      )}
+
+      <Field label="Phone (optional)" htmlFor="phone" hint={err("phone")} className="sm:w-1/2">
+        <Input id="phone" type="tel" value={v.phone} onChange={set("phone")} placeholder="+250 788 000 000" className="h-9" aria-invalid={!!errors.phone} />
+      </Field>
+
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending} className="h-9">
+          {pending && <Loader2 className="animate-spin" />}
+          {id ? "Save changes" : "Create account"}
+        </Button>
+        {!id && <Link href={`/admin/people?role=${v.role}`} className={buttonVariants({ variant: "ghost", className: "h-9" })}>Cancel</Link>}
+      </div>
+    </form>
+  );
+}

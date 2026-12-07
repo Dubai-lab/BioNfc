@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { subDays } from "date-fns";
 import { PageHeader } from "@/components/app-shell";
@@ -54,7 +55,7 @@ export default async function AdminDashboard() {
 
       <div className="grid grid-cols-2 gap-x-8 gap-y-6 md:grid-cols-4">
         <Stat label="Open right now" value={openNow} note={notOpened ? `${notOpened} not opened on time` : "All on schedule"} tone={notOpened ? "late" : undefined} />
-        <Stat label="Proxy reviews waiting" value={proxyQueue.count ?? 0} tone={(proxyQueue.count ?? 0) > 0 ? "proxy" : undefined} note="Suspected proxy records" />
+        <Stat label="Proxy reviews waiting" value={proxyQueue.count ?? 0} tone={(proxyQueue.count ?? 0) > 0 ? "proxy" : undefined} note={<Link href="/admin/proxy" className="underline-offset-4 hover:underline">Open the review queue</Link>} />
         <Stat label="Attendance, last 14 days" value={pct14 === null ? "—" : `${pct14}%`} note={`Warning threshold ${settings.attendance_warning_pct}%`} />
         <Stat label="People" value={(students.count ?? 0) + (instructors.count ?? 0)} note={[plural(students.count ?? 0, "student"), plural(instructors.count ?? 0, "instructor"), plural(courses.count ?? 0, "course")].join(" · ")} />
       </div>

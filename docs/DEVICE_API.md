@@ -496,7 +496,8 @@ The full rule set is in [RULES_ENGINE.md](RULES_ENGINE.md).
 
 The target is a response in under 500 ms. Each live request needs two database round trips: the
 event claim runs in parallel with the reads, then the writes. Device-key lookups are cached for
-60 s.
+15 s. A new key, a disabled device or a room change applies at once on the server that handled
+the change, and within 15 s on any other server instance.
 
 Measured from the development laptop in Kigali to the Supabase project in **eu-west-1 (Ireland)**,
 where one round trip is about 450 ms: scan ≈ 650 ms, heartbeat ≈ 600 ms, config ≈ 1 s. When the

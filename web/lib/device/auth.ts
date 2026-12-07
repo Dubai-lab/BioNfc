@@ -17,12 +17,19 @@ export const devToolsEnabled = () => process.env.NODE_ENV !== "production" && pr
 type DeviceRow = { id: string; name: string; room_id: string | null; fp_capacity: number; roster_version: number; active: boolean; rooms: { name: string } | null };
 
 /**
- * Key-hash → device, cached for 60 s per server instance so a scan costs one database
- * round trip less. Disabling a device or changing its room takes effect within a minute.
+ * Key-hash → device, cached for 15 s so a burst of scans costs one database round trip.
+ * The cache lives on globalThis: Next compiles server actions and route handlers into separate
+ * bundles, and a module-level Map would give each its own copy, so the admin's
+ * forgetDeviceCache() would never reach the cache the device API reads. Within one server process
+ * a new key, a disabled device or a room change applies at once; across several instances
+ * (serverless) within 15 s.
  */
-const CACHE_MS = 60_000;
-const cache = new Map<string, { row: DeviceRow | null; until: number }>();
-const lastSeenWrite = new Map<string, number>();
+const CACHE_MS = 15_000;
+type Cache = { keys: Map<string, { row: DeviceRow | null; until: number }>; lastSeenWrite: Map<string, number> };
+const g = globalThis as typeof globalThis & { __deviceAuthCache?: Cache };
+const shared: Cache = (g.__deviceAuthCache ??= { keys: new Map(), lastSeenWrite: new Map() });
+const cache = shared.keys;
+const lastSeenWrite = shared.lastSeenWrite;
 
 export function forgetDeviceCache() {
   cache.clear();

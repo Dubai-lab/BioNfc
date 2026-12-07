@@ -154,6 +154,11 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
       .select("role")
       .single();
     if (upErr || !profile) return { error: "Password changed, but we couldn't update your profile. Try signing in again." };
+    // Keep the auth record in step: the profile sync trigger copies this flag on every later auth update.
+    const { error: metaErr } = await admin.auth.admin.updateUserById(auth.user.id, {
+      app_metadata: { role: profile.role, must_change_password: false },
+    });
+    if (metaErr) console.error("[changePassword] app_metadata", metaErr.message);
 
     await writeAudit({ actorId: auth.user.id, action: "auth.password_changed", entity: "profile", entityId: auth.user.id });
     destination = `${ROLE_HOME[profile.role as Role]}?password=changed`;

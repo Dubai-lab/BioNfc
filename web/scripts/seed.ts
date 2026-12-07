@@ -309,6 +309,9 @@ async function main() {
           credential_value: proxy ? (ciVerification === "timeout" ? null : "9") : String(S.slot),
           result: proxy ? "SUSPECTED_PROXY" : "VERIFIED", reason: proxy ? (ciVerification === "timeout" ? "timeout" : "no_match") : null,
           verify_reasons: reasons, duration_ms: total,
+          // as the live API stores it: profile_id = whose finger matched (nobody here), details = whose card it was
+          profile_id: proxy ? null : studentId,
+          details: { expected_profile_id: studentId, card_uid: S.card, verification: proxy ? (ciVerification === "timeout" ? "timeout" : "failed") : "passed" },
         }),
       });
     } else {
@@ -359,7 +362,7 @@ async function main() {
       lastProxyRecord = recordId;
       flaggedRemaining = 3;
       if (outcome === "proxy_confirmed") {
-        Object.assign(rec, { proxy_review: "confirmed", proxy_review_note: "Classmate admitted tapping the card. Counted absent.", proxy_reviewed_by: instructorId, proxy_reviewed_at: iso(addMin(closedAt, 60)) });
+        Object.assign(rec, { proxy_review: "confirmed", final_status: "absent", proxy_review_note: "Classmate admitted tapping the card. Counted absent.", proxy_reviewed_by: instructorId, proxy_reviewed_at: iso(addMin(closedAt, 60)) });
         audit.push({ actor_id: instructorId, action: "proxy.confirm", entity: "attendance_record", entity_id: recordId, after: { proxy_review: "confirmed" }, at: iso(addMin(closedAt, 60)) });
       } else if (outcome === "proxy_cleared") {
         Object.assign(rec, {

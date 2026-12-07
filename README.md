@@ -105,6 +105,24 @@ npm run sim -- finger 2 --date 2027-01-11 --at 07:58
 npm run sim -- demo --date 2027-01-11          # a full class, then cleans up (--keep to keep it)
 ```
 
+## Admin pages
+
+| Page | What it does |
+|---|---|
+| People | Students, instructors and admins: add one, or **import students from CSV** (`reg_number, full_name, email`, optional `programme, year, phone`; a template is on the page). Each person's page assigns a **card** (tap it on a device, or type the UID) and **enrolls fingerprints** per device. |
+| Courses | Code (typed on the keypad), name, instructor, enrolled students (pick or paste reg numbers), and per-course settings that override the global ones. |
+| Timetable | Weekly grid per room. A room can't be double-booked. |
+| Proxy review | Failed fingerprint checks with the evidence (whose finger matched, why the check was asked for). **Confirm** counts the class as absent; **clear** restores it and lifts the card flag. Both need a note and are audit-logged. |
+| Devices | Rooms and devices. A new device's key is shown **once**; "New key" replaces it and the old key stops working at once. Commands: sync time, download roster, restart, erase the sensor (type `EMPTY`). Disabling a device makes the server refuse it. |
+| Settings | Check-in windows and verification settings (rate, timeout, rapid-tap window, flagged sessions). |
+
+### Adding a real device
+
+1. Devices → **Add device**, choose its room, copy the key.
+2. Switch the device on; it opens the Wi-Fi network `Attendance-Setup`. Connect a phone, pick the
+   school Wi-Fi and paste the server address and the key.
+3. The device appears online within a minute. Enroll fingerprints from each person's page.
+
 ## Accounts and email
 
 - No public sign-up. The admin creates every account; a welcome email with a temporary password
