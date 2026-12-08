@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
+import { toast } from "sonner";
+import { planSharedTap } from "@/app/admin/experiments/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel, Empty } from "@/components/stat";
+import { Select } from "@/components/field";
 import { kigaliDate, kigaliToUtc, kigaliWeekday, TZ } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { DeviceSim, LogEntry, SimState } from "./device";
@@ -20,6 +23,25 @@ export function PeoplePanel({ sim, state }: { sim: DeviceSim; state: SimState })
   const verifying = sc.kind === "verify";
   const roster = state.config?.roster ?? [];
   const busy = sc.kind === "busy" || sc.kind === "boot";
+  const experiment = state.config?.experiment ?? null;
+  // experiment mode: the next card tap is made by someone else (a borrowed card)
+  const [borrower, setBorrower] = useState("");
+  const [tappedBy, setTappedBy] = useState<string | null>(null);
+
+  async function tap(ownerId: string, uid: string) {
+    const by = borrower && borrower !== ownerId ? borrower : null;
+    if (by && experiment) {
+      try {
+        const r = await planSharedTap({ run_id: experiment.id, card_uid: uid, actual_person_id: by });
+        if (!r.ok) return void toast.error(r.error);
+      } catch {
+        return void toast.error("Could not record the borrowed card. Try again.");
+      }
+    }
+    setTappedBy(by);
+    setBorrower("");
+    await sim.tapCard(uid);
+  }
 
   return (
     <Panel
@@ -34,6 +56,16 @@ export function PeoplePanel({ sim, state }: { sim: DeviceSim; state: SimState })
             <Button size="sm" variant="outline" onClick={() => void sim.finger(null)}>Finger not in sensor</Button>
             <Button size="sm" variant="outline" onClick={() => void sim.noFinger()}>No finger (time out)</Button>
           </div>
+        </div>
+      )}
+      {experiment && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 text-sm">
+          <label htmlFor="sim-borrower" className="text-muted-foreground">Experiment: the next card tap is by</label>
+          <Select id="sim-borrower" value={borrower} onChange={(e) => setBorrower(e.target.value)} className="h-8 w-auto min-w-44">
+            <option value="">the card owner</option>
+            {roster.map((p) => <option key={p.person_id} value={p.person_id}>{p.name_lcd}{p.role === "student" ? "" : ` (${ROLE[p.role].toLowerCase()})`}</option>)}
+          </Select>
+          {borrower && <span className="text-xs text-muted-foreground">Then press Tap card on someone else&apos;s row.</span>}
         </div>
       )}
       {roster.length === 0 ? (
@@ -52,6 +84,7 @@ export function PeoplePanel({ sim, state }: { sim: DeviceSim; state: SimState })
             <tbody>
               {roster.map((p) => {
                 const owner = verifying && sc.ownerId === p.person_id;
+                const holder = verifying && tappedBy === p.person_id;
                 return (
                   <tr key={p.person_id} className={cn("border-b border-border last:border-0", owner && "bg-[color-mix(in_oklch,var(--ok),transparent_90%)]")}>
                     <td className="px-4 py-2">
@@ -60,6 +93,7 @@ export function PeoplePanel({ sim, state }: { sim: DeviceSim; state: SimState })
                         {ROLE[p.role]}
                         {p.role === "student" && p.course_codes.length > 0 && ` · ${p.course_codes.join(", ")}`}
                         {owner && " · card owner"}
+                        {holder && " · tapped the card"}
                       </div>
                       <div className="font-mono text-[11px] text-muted-foreground nums sm:hidden">
                         {p.card_uid ?? "no card"} · slot {p.fp_slot ?? "—"}
@@ -69,7 +103,7 @@ export function PeoplePanel({ sim, state }: { sim: DeviceSim; state: SimState })
                     <td className="hidden px-2 py-2 font-mono text-xs nums sm:table-cell">{p.fp_slot ?? "—"}</td>
                     <td className="py-2 pr-4 pl-2">
                       <div className="flex flex-col items-end justify-end gap-1.5 sm:flex-row">
-                        <Button size="sm" variant="outline" disabled={busy || verifying || !p.card_uid} onClick={() => p.card_uid && void sim.tapCard(p.card_uid)}>
+                        <Button size="sm" variant="outline" disabled={busy || verifying || !p.card_uid} onClick={() => p.card_uid && void tap(p.person_id, p.card_uid)}>
                           Tap card
                         </Button>
                         <Button size="sm" variant={owner ? "default" : "outline"} disabled={busy || p.fp_slot === null} onClick={() => void sim.finger(p.fp_slot)}>

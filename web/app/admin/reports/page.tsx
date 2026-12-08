@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { addDays, format, parseISO, startOfMonth } from "date-fns";
 import { PageHeader } from "@/components/app-shell";
-import { Empty, Panel, Stat } from "@/components/stat";
+import { Stat } from "@/components/stat";
+import { ReportTableView as TableView } from "@/components/report-table";
 import { LinkTabs } from "@/components/link-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/auth";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { buildReport, parseRange, REPORT_KINDS, type ReportKind, type ReportTable } from "@/lib/reports";
+import { buildReport, parseRange, REPORT_KINDS, type ReportKind } from "@/lib/reports";
 import { kigaliDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -17,36 +18,6 @@ export const metadata: Metadata = { title: "Reports" };
 const LABEL: Record<ReportKind, string> = {
   courses: "Courses", students: "Students", instructors: "Instructors", proxy: "Proxy attempts", verification: "Verification",
 };
-
-function TableView({ t }: { t: ReportTable }) {
-  const num = new Set(t.numeric ?? []);
-  return (
-    <Panel title={t.title}>
-      {t.rows.length === 0 ? <Empty>No data in this period.</Empty> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                {t.columns.map((c, i) => <th key={c} className={cn("px-4 py-2 font-normal whitespace-nowrap", num.has(i) && "text-right")}>{c}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {t.rows.map((r, ri) => (
-                <tr key={ri} className="border-t border-border/70">
-                  {r.map((c, i) => (
-                    <td key={i} className={cn("px-4 py-2.5", num.has(i) ? "text-right font-mono text-xs nums whitespace-nowrap" : i === 0 && "whitespace-nowrap", typeof c === "string" && /^below \d+%$|^Confirmed proxy$/.test(c) && "font-medium text-proxy")}>
-                      {c ?? "—"}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
-  );
-}
 
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   await requireRole("admin");

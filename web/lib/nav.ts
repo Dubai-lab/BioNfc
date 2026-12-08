@@ -11,6 +11,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/proxy", label: "Proxy review" },
     { href: "/admin/alerts", label: "Alerts" },
     { href: "/admin/reports", label: "Reports" },
+    { href: "/admin/experiments", label: "Experiments" },
     { href: "/admin/devices", label: "Devices" },
     { href: "/admin/settings", label: "Settings" },
     { href: "/admin/audit", label: "Audit log" },

@@ -46,7 +46,7 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 |---|---|
 | `npm run dev` | Development server |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Vitest unit tests: rules engine, offline mode, CSV, scheduled-job checks (98 tests) |
+| `npm test` | Vitest unit tests: rules engine, offline mode, CSV, scheduled-job checks, experiment results (113 tests) |
 | `npm run test:coverage` | Same, with a coverage report |
 | `npm run db:migrate` | Apply new files from `supabase/migrations/` (each runs once) |
 | `npm run db:migrate -- --list` | Show applied / pending migrations |
@@ -55,7 +55,7 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 | `npm run seed` | Reset demo data; prints logins and saves the device key as `SIM_DEVICE_KEY` |
 | `npm run check:rls` | Sign in as each role and count what RLS lets it see |
 | `npm run sim -- demo --date 2027-01-11` | Command-line device: runs a whole class against the API, then removes it (see below) |
-| `npm run test:api` | Integration tests (18: device API + scheduled jobs) against the running dev server and database; removes its test data (audit entries stay) |
+| `npm run test:api` | Integration tests (23: device API, scheduled jobs, experiment mode) against the running dev server and database; removes its test data (audit entries stay) |
 | `npm run jobs` | Runs the scheduled jobs every minute via `/api/cron/tick` (`-- --once` for a single run) |
 
 ## Device API
@@ -162,6 +162,27 @@ Set `CRON_SECRET` (at least 16 random characters) in `web/.env.local` and in the
 - **Alerts** (`/admin/alerts`, `/instructor/alerts`): filter by type, mark read, link to the class.
 - **Audit log** (`/admin/audit`): every change with who, what and the before/after values; filter by area,
   person and dates. It is append-only: the app never edits or deletes entries.
+
+## Experiments (proxy detection test)
+
+`/admin/experiments` measures the random fingerprint check for the project report.
+
+1. **Start a run**: give it a name, a verification rate (e.g. 20%) and, optionally, one open class.
+   Only one run can be active. While it runs, every scan is tagged with the run and card taps use the
+   run's rate. Devices also get the rate in `/config`, for offline decisions.
+2. **Borrowed-card taps**: before a volunteer taps someone else's card, record it as a plan on the
+   run page ("card of A, tapped by B"). In the simulator, choose "the next card tap is by …" instead.
+   The next tap of that card is counted as shared. A tap noted on paper can be marked shared
+   afterwards, from the attempts table. Every change is audit-logged.
+3. **Results** (updated live): shared attempts, detected vs not detected (with a 95% confidence
+   interval), cards caught vs expected, the verification rate actually applied, false alarms (an owner's
+   own tap that failed the check), and average seconds per student for card only, card + fingerprint and
+   fingerprint only. The chart compares the expected `1 − (1 − p)^n` with the same curve at the measured
+   rate.
+4. **Export**: the **PDF** has the chart, every table and the method notes. The **CSV** has the attempts,
+   and the chart data is available as `?table=curve`.
+
+The seed includes one completed pilot run, so the page shows real-looking data straight away.
 
 ## Accounts and email
 

@@ -15,13 +15,22 @@ export interface ReportTable {
 
 /** What every report returns: rendered on the page, and exported as CSV (main table) or PDF (all of it). */
 export interface Report {
-  kind: ReportKind;
+  kind: ReportKind | "experiment";
   title: string;
   description: string;
   summary: [string, string][];
   tables: ReportTable[];
   /** shown under the tables (method notes for the project report) */
   notes?: string[];
+  /** a line chart drawn after the summary in the PDF (values 0..1 on the y axis) */
+  chart?: LineChart;
+}
+
+export interface LineChart {
+  title: string;
+  xLabel: string;
+  yLabel: string;
+  series: { name: string; color: string; dashed?: boolean; points: { x: number; y: number }[] }[];
 }
 
 export const REPORT_KINDS = ["courses", "students", "instructors", "proxy", "verification"] as const;

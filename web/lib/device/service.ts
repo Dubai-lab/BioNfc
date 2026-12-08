@@ -107,7 +107,11 @@ export async function housekeeping(db: Db, place: { deviceId: string; roomId: st
       await db.from("scan_events").insert({
         event_id: randomUUID(), device_id: ctx.device.id, kind: "verify", credential_type: "fingerprint", credential_value: null,
         profile_id: null, session_id: p.sessionId, received_at: ctx.now.toISOString(), result: o.result, reason: "expired",
-        verify_reasons: p.reasons, details: { lcd: o.lcd, note: "No answer from the device before the verification expired" },
+        verify_reasons: p.reasons,
+        details: {
+          lcd: o.lcd, note: "No answer from the device before the verification expired",
+          verify_token: p.token, expected_profile_id: p.studentId, card_uid: p.cardUid, verification: "timeout",
+        },
       });
     }
   }
@@ -264,7 +268,10 @@ export async function handleVerify(ctx: DeviceCtx, body: {
         profile_id: matched?.id ?? null, session_id: outcome.sessionId ?? pending?.sessionId ?? null, result: outcome.result,
         reason: outcome.reason ?? body.reason ?? (outcome.verification && outcome.verification !== "passed" ? outcome.verification : null),
         verify_reasons: pending?.reasons ?? null, duration_ms: body.duration_ms ?? null, experiment_run_id: experimentRunId,
-        details: { response, expected_profile_id: pending?.studentId ?? null, card_uid: pending?.cardUid ?? null, verification: outcome.verification ?? null },
+        details: {
+          response, verify_token: body.verify_token, expected_profile_id: pending?.studentId ?? null,
+          card_uid: pending?.cardUid ?? null, verification: outcome.verification ?? null,
+        },
       });
     notifyLater(alerts);
     return response;
