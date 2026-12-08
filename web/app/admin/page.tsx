@@ -66,7 +66,7 @@ export default async function AdminDashboard() {
         </Panel>
 
         <div className="grid content-start gap-6">
-          <Panel title="Devices">
+          <Panel title="Devices" action={<Link href="/admin/devices" className="text-xs text-muted-foreground underline underline-offset-4">Manage</Link>}>
             {(devices.data ?? []).length === 0 ? (
               <Empty>No devices registered yet.</Empty>
             ) : (
@@ -94,7 +94,7 @@ export default async function AdminDashboard() {
             )}
           </Panel>
 
-          <Panel title="Latest alerts">
+          <Panel title="Latest alerts" action={<Link href="/admin/alerts" className="text-xs text-muted-foreground underline underline-offset-4">All alerts</Link>}>
             {(alerts.data ?? []).length === 0 ? (
               <Empty>Nothing needs your attention.</Empty>
             ) : (

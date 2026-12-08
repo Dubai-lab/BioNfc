@@ -17,7 +17,8 @@
     "check:rls": "tsx scripts/check-rls.mts",
     "test:coverage": "vitest run --coverage --coverage.include=lib/attendance/** --coverage.exclude=**/__tests__/**",
     "test:api": "vitest run --config vitest.int.config.ts",
-    "sim": "tsx scripts/sim.ts"
+    "sim": "tsx scripts/sim.ts",
+    "jobs": "tsx scripts/jobs.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -27,6 +28,8 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.88.0",
     "next": "16.5.1",
     "nodemailer": "^10.6.4",

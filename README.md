@@ -46,7 +46,7 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 |---|---|
 | `npm run dev` | Development server |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Vitest unit tests: rules engine and device offline mode (87 tests) |
+| `npm test` | Vitest unit tests: rules engine, offline mode, CSV, scheduled-job checks (98 tests) |
 | `npm run test:coverage` | Same, with a coverage report |
 | `npm run db:migrate` | Apply new files from `supabase/migrations/` (each runs once) |
 | `npm run db:migrate -- --list` | Show applied / pending migrations |
@@ -55,7 +55,8 @@ the system sends to them (password reset, welcome email) arrives in one inbox.
 | `npm run seed` | Reset demo data; prints logins and saves the device key as `SIM_DEVICE_KEY` |
 | `npm run check:rls` | Sign in as each role and count what RLS lets it see |
 | `npm run sim -- demo --date 2027-01-11` | Command-line device: runs a whole class against the API, then removes it (see below) |
-| `npm run test:api` | Device API integration tests (15) against the running dev server and database; cleans up after itself |
+| `npm run test:api` | Integration tests (18: device API + scheduled jobs) against the running dev server and database; removes its test data (audit entries stay) |
+| `npm run jobs` | Runs the scheduled jobs every minute via `/api/cron/tick` (`-- --once` for a single run) |
 
 ## Device API
 
@@ -135,6 +136,32 @@ Everything done on the website goes through the same rules engine as the reader 
 2. Switch the device on; it opens the Wi-Fi network `Attendance-Setup`. Connect a phone, pick the
    school Wi-Fi and paste the server address and the key.
 3. The device appears online within a minute. Enroll fingerprints from each person's page.
+
+## Scheduled jobs
+
+Auto-close of classes never closed on the reader (at scheduled end + check-out grace, `closed_by = system`),
+"class not opened" alerts (start + `instructor_late_alert_min`), timing out fingerprint checks the reader
+never answered (they become suspected proxies), and a "reader offline during a class" alert.
+
+They run in three ways; all are safe to overlap:
+
+- on every device heartbeat (at most once per 30 s), so a working reader keeps them going;
+- `GET /api/cron/tick` with `Authorization: Bearer <CRON_SECRET>`: point any scheduler at it every minute
+  (Vercel Cron, cron-job.org, or `* * * * * curl -s -H "Authorization: Bearer …" https://<site>/api/cron/tick`);
+- `npm run jobs` on the machine running the site.
+
+Set `CRON_SECRET` (at least 16 random characters) in `web/.env.local` and in the host's environment.
+
+## Reports, alerts, audit log
+
+- **Reports** (`/admin/reports`): per course, per student (with an "only below the threshold" filter),
+  instructor punctuality and teaching hours, proxy attempts (by student, course and trigger) and
+  verification statistics (rate actually applied, triggers, pass/fail/timeout, average seconds per student
+  for card only, card + fingerprint and fingerprint only). Any date range; **CSV** (main table) and
+  **PDF** (everything) export.
+- **Alerts** (`/admin/alerts`, `/instructor/alerts`): filter by type, mark read, link to the class.
+- **Audit log** (`/admin/audit`): every change with who, what and the before/after values; filter by area,
+  person and dates. It is append-only: the app never edits or deletes entries.
 
 ## Accounts and email
 

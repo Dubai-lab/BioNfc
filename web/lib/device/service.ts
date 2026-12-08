@@ -82,10 +82,12 @@ async function persistAndFinish(
 }
 
 // ---------------------------------------------------------------------------
-// housekeeping before every live request (until the cron job of phase 7 exists)
+// housekeeping: before every live request, and from the scheduled jobs (lib/jobs/scheduled.ts)
 // ---------------------------------------------------------------------------
 
-async function housekeeping(db: Db, ctx: DeviceCtx, world: World): Promise<{ world: World; alerts: AlertEffect[] }> {
+/** Auto-close overdue classes and time out verifications the device never answered. */
+export async function housekeeping(db: Db, place: { deviceId: string; roomId: string | null; now: Date }, world: World): Promise<{ world: World; alerts: AlertEffect[] }> {
+  const ctx = { device: { id: place.deviceId, roomId: place.roomId }, now: place.now };
   let w = world;
   const alerts: AlertEffect[] = [];
 
@@ -194,7 +196,7 @@ export async function handleScan(ctx: DeviceCtx, body: {
   const [loaded, person, exp] = data;
 
   try {
-    const { world, alerts: hkAlerts } = await housekeeping(db, ctx, loaded);
+    const { world, alerts: hkAlerts } = await housekeeping(db, { deviceId: ctx.device.id, roomId: ctx.device.roomId, now: ctx.now }, loaded);
     const experiment = experimentFor(exp, world);
 
     const outcome = processScan(
@@ -283,7 +285,7 @@ export async function handleInstructorAction(ctx: DeviceCtx, body: {
   const [loaded, person] = data;
 
   try {
-    const { world, alerts: hkAlerts } = await housekeeping(db, ctx, loaded);
+    const { world, alerts: hkAlerts } = await housekeeping(db, { deviceId: ctx.device.id, roomId: ctx.device.roomId, now: ctx.now }, loaded);
     const outcome = processInstructorAction(world, { at: ctx.now, person, action: body.action, value: body.value });
     const response = deviceResponse(outcome);
     const alerts = await persistAndFinish(db, outcome.effects, () =>

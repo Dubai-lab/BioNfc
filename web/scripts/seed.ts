@@ -301,10 +301,13 @@ async function main() {
     if (fingerprintOnly) {
       events.push(scanDev(checkIn, { credential_type: "fingerprint", credential_value: String(S.slot), result: "CHECKED_IN", duration_ms: between(2300, 3400) }));
     } else if (verifyNeeded) {
-      const total = proxy && ciVerification === "timeout" ? 10_000 + between(800, 1500) : between(3600, 6400);
-      events.push(scanDev(checkIn, { credential_type: "card", credential_value: S.card, result: "VERIFY_REQUIRED", verify_reasons: reasons, duration_ms: between(700, 1100) }));
+      // duration_ms as the device reports it: the tap itself, then "Place finger" screen → result (section 7)
+      const tapMs = between(700, 1100);
+      const fingerMs = proxy && ciVerification === "timeout" ? 10_000 + between(0, 300) : between(2600, 5300);
+      const total = fingerMs;
+      events.push(scanDev(checkIn, { credential_type: "card", credential_value: S.card, result: "VERIFY_REQUIRED", verify_reasons: reasons, duration_ms: tapMs }));
       events.push({
-        ...scanDev(addSec(checkIn, total / 1000), {
+        ...scanDev(addSec(checkIn, (tapMs + fingerMs) / 1000), {
           kind: "verify", credential_type: "fingerprint",
           credential_value: proxy ? (ciVerification === "timeout" ? null : "9") : String(S.slot),
           result: proxy ? "SUSPECTED_PROXY" : "VERIFIED", reason: proxy ? (ciVerification === "timeout" ? "timeout" : "no_match") : null,

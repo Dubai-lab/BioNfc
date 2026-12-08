@@ -187,7 +187,7 @@ export interface World {
 }
 
 export interface AlertEffect {
-  type: "instructor_late" | "suspected_proxy" | "auto_closed" | "early_end";
+  type: "instructor_late" | "suspected_proxy" | "auto_closed" | "early_end" | "device_offline";
   sessionId: string | null;
   courseId: string;
   subjectId: string | null;

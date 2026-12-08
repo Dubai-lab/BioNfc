@@ -155,7 +155,7 @@ export default async function InstructorHome() {
             )}
           </Panel>
 
-          <Panel title="Alerts for you">
+          <Panel title="Alerts for you" action={<Link href="/instructor/alerts" className="text-xs text-muted-foreground underline underline-offset-4">All alerts</Link>}>
             {(alerts.data ?? []).length === 0 ? (
               <Empty>No unread alerts.</Empty>
             ) : (

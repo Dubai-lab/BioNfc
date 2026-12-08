@@ -59,7 +59,6 @@ async function cleanup() {
   const ids = (sessions ?? []).map((s) => s.id);
   if (ids.length) {
     await db.from("scan_events").delete().in("session_id", ids);
-    await db.from("audit_log").delete().in("entity_id", ids);
     await db.from("class_sessions").delete().in("id", ids);
   }
   if (eventIds.length) await db.from("scan_events").delete().in("event_id", eventIds);
