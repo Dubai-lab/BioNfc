@@ -6,7 +6,7 @@ patterns) asks for a fingerprint too, so lending a card to a friend gets caught.
 | Folder | What |
 |---|---|
 | `web/` | Next.js website: landing page, admin / instructor / student portals, device API, simulator |
-| `firmware/` | ESP32 firmware (PlatformIO) — written in later phases |
+| `firmware/` | ESP32 firmware (PlatformIO), written in phases F1–F5 |
 | `docs/` | Device API contract, ERD, hardware notes, test results |
 
 The full specification is in [CLAUDE.md](CLAUDE.md). The wiring is in [Wiring_Diagram.png](Wiring_Diagram.png).
@@ -24,6 +24,22 @@ npm run auth:configure         # disable sign-up, Gmail SMTP, password-reset ema
 npm run seed                   # demo data (wipes demo data first)
 npm run dev                    # http://localhost:3000
 ```
+
+### Environment variables (`web/.env.local`)
+
+`web/.env.example` lists them all with comments. Never commit `.env.local`.
+
+| Variable | Used for | Secret |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser + server Supabase client | no |
+| `SUPABASE_SECRET_KEY` | service role, server only (device API, scheduled jobs, account creation) | **yes** |
+| `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN` | `db:migrate`, `auth:configure` (Management API) | **token: yes** |
+| `NEXT_PUBLIC_SITE_URL`, `AUTH_EXTRA_REDIRECT_URLS` | links in emails, allowed auth redirects | no |
+| `DEV_TEST_CLOCK` | accept `X-Test-Clock` / `X-Force-Verify` (simulator, tests). **false in production** | no |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_NAME` | Gmail SMTP with an App Password | **pass: yes** |
+| `DEMO_PASSWORD` | password of the three seeded demo accounts | **yes** |
+| `SIM_DEVICE_KEY` | written by `npm run seed`: key of "Room B Device" for the CLI simulator and tests | **yes** |
+| `CRON_SECRET`, `APP_URL` | `/api/cron/tick` bearer secret; base URL for `npm run jobs` | **secret: yes** |
 
 ### Demo accounts
 
@@ -110,6 +126,7 @@ npm run sim -- demo --date 2027-01-11          # a full class, then cleans up (-
 
 | Page | What it does |
 |---|---|
+| Dashboard | Today's classes (not started / open / closed), instructor-late and suspected-proxy alerts, devices online/offline with queue length, today's attendance %. |
 | People | Students, instructors and admins: add one, or **import students from CSV** (`reg_number, full_name, email`, optional `programme, year, phone`; a template is on the page). Each person's page assigns a **card** (tap it on a device, or type the UID) and **enrolls fingerprints** per device. |
 | Courses | Code (typed on the keypad), name, instructor, enrolled students (pick or paste reg numbers), and per-course settings that override the global ones. |
 | Timetable | Weekly grid per room. A room can't be double-booked. |
@@ -183,6 +200,32 @@ Set `CRON_SECRET` (at least 16 random characters) in `web/.env.local` and in the
    and the chart data is available as `?table=curve`.
 
 The seed includes one completed pilot run, so the page shows real-looking data straight away.
+
+## Firmware (ESP32)
+
+The firmware in `firmware/` (PlatformIO, Arduino framework, board `esp32dev`) is written in phases
+F1–F5, after the website. The wiring, pin map and power notes are in
+[docs/HARDWARE.md](docs/HARDWARE.md). The short version, once it is written:
+
+```bash
+cd firmware
+pio run -t upload            # build and flash over USB
+pio device monitor -b 115200 # serial log
+```
+
+On first start the device opens the Wi-Fi network **`Attendance-Setup`**: connect with a phone, pick
+the school Wi-Fi, and enter the server URL and the device key (from Devices → Add device). They are
+stored in the ESP32's flash (NVS). Without Wi-Fi the device still works offline and syncs later.
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [docs/DEVICE_API.md](docs/DEVICE_API.md) | Device API contract with real request/response examples |
+| [docs/RULES_ENGINE.md](docs/RULES_ENGINE.md) | Attendance and verification rules, and how they are tested |
+| [docs/ERD.md](docs/ERD.md) | Database diagram (Mermaid), enums and key constraints |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | Parts, pin map, power budget, wiring cautions |
+| [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) | Test results: software now, hardware after phase F5 |
 
 ## Accounts and email
 
