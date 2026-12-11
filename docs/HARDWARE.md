@@ -29,7 +29,7 @@ a wire without updating both.
 |---|---|---|---|
 | AS608 fingerprint | TX | **GPIO36 (VP)** | ESP32 RX (input-only pin). `Serial2.begin(57600, SERIAL_8N1, 36, 17)` |
 | AS608 fingerprint | RX | **GPIO17** | ESP32 TX |
-| AS608 fingerprint | V+ / GND | 5 V rail / GND | |
+| AS608 fingerprint | V+ / GND | **3.3 V** / GND | 6-pin 3.3 V module. T-OUT (touch) and T-3V3 are not connected |
 | RC522 RFID (SPI #1, VSPI) | SDA (SS) | **GPIO5** | |
 | RC522 RFID | SCK | **GPIO18** | |
 | RC522 RFID | MOSI | **GPIO23** | |
@@ -53,7 +53,7 @@ If the keypad reports the wrong keys, swap the row or column order **in `config.
 ## Power
 
 The 5 V 3 A adapter feeds the 5 V rail through the rocker switch. The ESP32 board's regulator makes 3.3 V
-for the RC522 and the DS3231.
+for the RC522, the DS3231 and the fingerprint sensor.
 
 Rough peak current:
 
@@ -68,11 +68,11 @@ Rough peak current:
 | **Total** | **~630 mA** |
 
 That is well inside 3 A, so the adapter has plenty of headroom. The board's 3.3 V regulator carries only
-the ESP32, the RC522 and the DS3231 (about 300 mA at peak).
+the ESP32, the RC522, the DS3231 and the fingerprint sensor (about 420 mA at peak; most dev boards use a 1 A AMS1117).
 
 - Use a short, thick USB/power lead. Voltage dips during Wi-Fi transmit are the most common cause of
   random resets ("brownout detector was triggered").
-- A 100–470 µF capacitor across the 5 V rail near the fingerprint sensor smooths its start-up current.
+- A 100–470 µF capacitor across the 3.3 V supply near the fingerprint sensor smooths its start-up current.
 - The DS3231 coin cell (CR2032) keeps the clock running while the power is off.
 
 ## Things to watch
@@ -93,7 +93,15 @@ the ESP32, the RC522 and the DS3231 (about 300 mA at peak).
 
 ## Bring-up order
 
-Test one module at a time with the sketches in `firmware/test_sketches/` (written in phase F1). Run them in this
-order: I2C scan (LCD + RTC addresses), LCD, RTC, keypad, RFID, fingerprint (enroll + search), SD,
-then LEDs and the buzzer. Each sketch prints a clear PASS/FAIL to the Serial monitor at 115 200 baud.
-Write the results in [TEST_RESULTS.md](TEST_RESULTS.md).
+Flash the hardware test firmware (`firmware/src/hwtest/hw_test.cpp`) and use its Serial menu
+(115 200 baud) to test one module at a time:
+
+```bash
+cd firmware
+pio run -e hwtest -t upload
+pio device monitor
+```
+
+Order: `0` I2C scan (LCD + RTC addresses), `1` LCD, `2` RTC, `5` keypad, `3` RFID, `4` fingerprint
+(enroll + search), `7` SD, `6` LEDs and buzzer. `a` runs the checks that need no person; `r` prints a
+PASS/FAIL summary to copy into [TEST_RESULTS.md](TEST_RESULTS.md).

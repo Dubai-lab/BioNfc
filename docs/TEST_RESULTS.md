@@ -154,7 +154,7 @@ results. The real experiment is run with volunteers on the finished device (Part
 
 | Test | Expected | Result |
 |---|---|---|
-| First start, Wi-Fi set-up via `Attendance-Setup` | device appears online on the Devices page | |
+| First start with the Wi-Fi and key from `secrets.h` | device appears online on the Devices page | |
 | Enroll fingerprint from the website | done, slot shown on the person's page | |
 | Assign card (READ_CARD) | UID saved to the person | |
 | Instructor opens and closes the class by fingerprint | `CLASS OPEN` / `CLASS CLOSED` | |

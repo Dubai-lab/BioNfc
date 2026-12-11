@@ -22,8 +22,8 @@ export function KeyReveal({ deviceKey }: { deviceKey: string }) {
         </Button>
       </div>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Switch the device on while holding no key. It opens the Wi-Fi network <span className="font-mono text-foreground">Attendance-Setup</span>.</li>
-        <li>Connect a phone to it, choose the school Wi-Fi, and paste the server address and this key.</li>
+        <li>Paste this key as <span className="font-mono text-foreground">DEVICE_KEY</span> in the firmware file <span className="font-mono text-foreground">firmware/src/secrets.h</span>, with the Wi-Fi name, password and server address.</li>
+        <li>Upload the firmware to the device (by USB the first time, then over Wi-Fi).</li>
         <li>The device shows <span className="font-mono text-foreground">Tap card or finger</span> and appears online here within a minute.</li>
       </ol>
     </div>

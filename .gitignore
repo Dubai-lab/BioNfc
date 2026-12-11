@@ -17,6 +17,7 @@ next-env.d.ts
 firmware/.pio/
 firmware/.vscode/
 firmware/src/secrets.h
+firmware/secrets.ini
 
 # os / editor
 .DS_Store

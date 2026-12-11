@@ -150,8 +150,8 @@ Everything done on the website goes through the same rules engine as the reader 
 ### Adding a real device
 
 1. Devices → **Add device**, choose its room, copy the key.
-2. Switch the device on; it opens the Wi-Fi network `Attendance-Setup`. Connect a phone, pick the
-   school Wi-Fi and paste the server address and the key.
+2. Put the key, the Wi-Fi details and the server address in `firmware/src/secrets.h` and upload the
+   firmware (see [Firmware](#firmware-esp32)).
 3. The device appears online within a minute. Enroll fingerprints from each person's page.
 
 ## Scheduled jobs
@@ -203,19 +203,72 @@ The seed includes one completed pilot run, so the page shows real-looking data s
 
 ## Firmware (ESP32)
 
-The firmware in `firmware/` (PlatformIO, Arduino framework, board `esp32dev`) is written in phases
-F1–F5, after the website. The wiring, pin map and power notes are in
-[docs/HARDWARE.md](docs/HARDWARE.md). The short version, once it is written:
+The firmware in `firmware/` (PlatformIO, Arduino framework, board `esp32dev`). The wiring, pin map
+and power notes are in [docs/HARDWARE.md](docs/HARDWARE.md).
+
+**1. Secrets (never committed).** Copy the two templates and fill them in:
+
+| File | Holds |
+|---|---|
+| `firmware/src/secrets.h` (from `secrets.example.h`) | `WIFI_SSID`, `WIFI_PASSWORD` (2.4 GHz network only), `SERVER_URL` (the PC's LAN address, e.g. `http://192.168.1.83:3000`, not `localhost`), `DEVICE_KEY` (Rooms & Devices → Add device, shown once) |
+| `firmware/secrets.ini` (from `secrets.example.ini`) | `ota_password` for uploads over Wi-Fi, `ota_host`, `ota_host_port` |
+
+**2. The PC must accept the device.** Open the dev server port, and the port the OTA upload uses
+(firewalld shown; add `--permanent` to keep it after a reboot):
+
+```bash
+sudo firewall-cmd --zone=public --add-port=3000/tcp --add-port=40000/tcp
+```
+
+**3. Flash.** The first time by USB; after that over Wi-Fi:
 
 ```bash
 cd firmware
-pio run -t upload            # build and flash over USB
-pio device monitor -b 115200 # serial log
+pio run -e hwtest -t upload        # optional: hardware test menu on the Serial monitor
+pio run -e device -t upload        # the attendance firmware, by USB
+pio run -e device_ota -t upload    # the same, over Wi-Fi (device on, same network)
+pio device monitor                 # serial log, 115200 baud
 ```
 
-On first start the device opens the Wi-Fi network **`Attendance-Setup`**: connect with a phone, pick
-the school Wi-Fi, and enter the server URL and the device key (from Devices → Add device). They are
-stored in the ESP32's flash (NVS). Without Wi-Fi the device still works offline and syncs later.
+At boot the LCD shows a self-test (LCD, clock, RFID, fingerprint, Wi-Fi, server) and the LEDs and
+buzzer are checked. Hold `*` at boot for the test menu (card UID, enroll, keypad echo, LEDs, search).
+`*` + an admin finger opens the admin menu (network info, status, sync now, tests). Without Wi-Fi or
+SD card the device still works: the offline queue and the saved roster go to the ESP32's flash, and
+are sent to the server when it is reachable again.
+
+## Deploy on Vercel
+
+The website is a standard Next.js app in `web/`; the database stays on Supabase.
+
+1. **Import the GitHub repo** in Vercel (Add New → Project) and set **Root Directory = `web`**.
+   Framework and build command are detected; `web/vercel.json` runs the functions in **Dublin
+   (`dub1`)**, next to the Supabase database in eu-west-1, so device replies stay well under 500 ms.
+2. **Environment variables** (Project → Settings → Environment Variables), copied from `web/.env.local`:
+
+   | Variable | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | as in `.env.local` |
+   | `SUPABASE_SECRET_KEY` | as in `.env.local` (server only, never `NEXT_PUBLIC_`) |
+   | `NEXT_PUBLIC_SITE_URL` | the Vercel address, e.g. `https://bionfc.vercel.app` (no trailing slash) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_NAME` | as in `.env.local` |
+   | `CRON_SECRET` | as in `.env.local` (16+ characters) |
+
+   Do **not** set `DEV_TEST_CLOCK`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SIM_DEVICE_KEY` or
+   `DEMO_PASSWORD`: they are for local scripts and testing only (the test clock is ignored in
+   production anyway).
+3. **Deploy.** Then point Supabase Auth at the new address so password-reset links work, keeping
+   localhost for development:
+
+   ```bash
+   cd web
+   NEXT_PUBLIC_SITE_URL=https://bionfc.vercel.app AUTH_EXTRA_REDIRECT_URLS="http://localhost:3000/**" npm run auth:configure
+   ```
+4. **Point the device at it:** in `firmware/src/secrets.h` set `SERVER_URL` to the Vercel address
+   (`https://…`), then `pio run -e device_ota -t upload`.
+5. **Scheduled jobs** (auto-close, instructor-late alerts) run on every device heartbeat. As a backup
+   when no device is online, call `GET /api/cron/tick` with `Authorization: Bearer <CRON_SECRET>`
+   every minute from a free scheduler such as cron-job.org (Vercel's free plan only allows daily
+   cron jobs).
 
 ## Documentation
 
