@@ -74,7 +74,7 @@ constexpr uint32_t SERIAL_BAUD = 115200;
 #error "Create firmware/src/secrets.h from secrets.example.h (Wi-Fi, server URL, device key)"
 #endif
 
-#define FIRMWARE_VERSION "1.2.0"
+#define FIRMWARE_VERSION "1.2.1"
 
 // Name on the network: Wi-Fi hostname and OTA target "attendance-device.local".
 // Give each device its own name when there are several (and match secrets.ini ota_host).
@@ -97,6 +97,7 @@ constexpr uint32_t RESULT_SCREEN_MS     = 2500;
 constexpr uint32_t MENU_TIMEOUT_MS      = 20000;
 constexpr uint32_t CARD_DEBOUNCE_MS     = 2000;    // same card held on the reader
 constexpr uint32_t FP_POLL_MS           = 120;
+constexpr uint32_t READER_QUIET_MS      = 4000;   // no network housekeeping this soon after a finger or card
 constexpr uint32_t READ_CARD_TIMEOUT_MS = 30000;
 constexpr uint32_t ENROLL_STEP_MS       = 20000;
 constexpr uint32_t BOOT_MENU_WINDOW_MS  = 1500;    // hold * this long at boot for the test menu

@@ -7,6 +7,9 @@ namespace fp {
 static Adafruit_Fingerprint sensor(&Serial2);
 static bool ok = false;
 static bool waitRelease = false;
+static uint32_t lastTouch = 0;
+
+uint32_t lastTouchMs() { return lastTouch; }
 
 const char* errorText(uint8_t c) {
   switch (c) {
@@ -53,6 +56,7 @@ Result poll() {
     waitRelease = false;
     return res;
   }
+  lastTouch = millis();
   if (waitRelease) return res;
   if (r != FINGERPRINT_OK) {
     res.kind = Kind::Error;

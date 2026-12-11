@@ -21,6 +21,8 @@ int templateCount();       // -1 on error
 // Call often. Returns None while no finger is on the sensor. After a Match/NoMatch the
 // finger must be lifted before the next result (no repeated triggers).
 Result poll();
+// millis() of the last poll that saw a finger on the glass (0 = never).
+uint32_t lastTouchMs();
 
 // Two captures, then stores the model in `slot`. onStep(1 place, 2 remove, 3 place again,
 // 4 saving). cancel() is checked while waiting. Returns "" on success, else the reason.

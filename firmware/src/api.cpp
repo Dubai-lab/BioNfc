@@ -29,11 +29,15 @@ static void noteServerTime(const String& body) {
   if (e > s) rtc_time::syncFromIso(body.substring(s, e).c_str());
 }
 
-// One long-lived client per scheme, kept open between requests (keep-alive): a new HTTPS
-// handshake costs the ESP32 about a second. They are static, so they outlive every HTTPClient
-// that uses them (HTTPClient's destructor still touches its client).
+// One long-lived connection per scheme, kept open between requests (keep-alive): a new HTTPS
+// handshake costs the ESP32 about 0.8 s. The HTTPClients are static too: HTTPClient's
+// destructor calls stop() on its network client, so a local HTTPClient closed the connection
+// after every request. Declared clients first, so they outlive the HTTPClients that use them.
+// Only the main loop calls request(), so sharing them is safe.
 static WiFiClient plain;
 static WiFiClientSecure secure;
+static HTTPClient httpPlain;
+static HTTPClient httpSecure;
 static bool secureReady = false;
 
 // Certificate dates cannot be checked without a clock (first boot with a flat RTC battery).
@@ -58,9 +62,10 @@ static Resp request(const char* method, const char* path, const String* json) {
     return r;
   }
   const String url = String(SERVER_URL) + path;
-  HTTPClient http;
+  const bool tls = url.startsWith("https://");
+  HTTPClient& http = tls ? httpSecure : httpPlain;
   bool started;
-  if (url.startsWith("https://")) {
+  if (tls) {
     if (!rtc_time::valid()) clockFromServer();
     if (!rtc_time::valid()) {
       r.status = -102;  // still no clock: do not send the key unchecked

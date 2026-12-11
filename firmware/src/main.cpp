@@ -42,6 +42,7 @@ static bool serverOk = false;     // last request reached the server
 static bool keyBad = false;       // 401/403: wrong or disabled device key
 static bool configDirty = false;  // fetch /config at the next quiet moment
 static uint32_t tHeartbeat = 0, tCommands = 0, tConfig = 0, tProbe = 0, tFlush = 0, tFp = 0, tDraw = 0;
+static uint32_t tCard = 0;  // last card read (fp::lastTouchMs() is the finger equivalent)
 
 static const char* CONFIG_FILE = "/config.json";
 
@@ -833,6 +834,7 @@ void loop() {
       // a new card or finger is taken at once, even while the last result is on screen
       const String uid = rfid::poll();
       if (uid.length()) {
+        tCard = now;
         handleCredential(true, uid, "", now);
         return;
       }
@@ -858,7 +860,11 @@ void loop() {
       }
       if (now - tDraw >= 500) drawIdle();
 
-      // network housekeeping, one job per pass so the reader stays responsive
+      // network housekeeping, one job per pass so the reader stays responsive. A request blocks
+      // the loop, so none starts while someone is using the reader (finger on the glass,
+      // or a card or finger in the last few seconds): the next person is never missed.
+      const uint32_t touch = fp::lastTouchMs();
+      if ((touch && now - touch < READER_QUIET_MS) || (tCard && now - tCard < READER_QUIET_MS)) return;
       if (!api::wifiUp()) {
         serverOk = false;
       } else if (!serverOk) {
