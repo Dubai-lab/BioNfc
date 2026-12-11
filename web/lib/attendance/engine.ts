@@ -208,7 +208,7 @@ function instructorScan(world: World, person: Person, input: ScanInput, deps: De
   if (open) {
     if (at.getTime() - open.openedAt.getTime() < CLOSE_GUARD_MIN * MIN) {
       return out({
-        result: "ALREADY_DONE", reason: "class_already_open", led: "none", beep: 1, sessionId: open.id, personId: person.id,
+        result: "ALREADY_DONE", reason: "class_already_open", led: "green", beep: 1, sessionId: open.id, personId: person.id,
         lines: [course(open), "Class already open", "Scan again later", "to close it"],
       });
     }
@@ -275,7 +275,7 @@ function pickStudentSession(world: World, student: Person, at: Date): { session:
       if (done) {
         const rec = findAttendance(world, done.id, student.id);
         if (rec?.checkOutAt) {
-          return { rejection: out({ result: "ALREADY_DONE", reason: "already_checked_out", led: "none", beep: 1, ...ids, lines: [course(slot), name, "Already checked out", `at ${hhmm(rec.checkOutAt)}`] }) };
+          return { rejection: out({ result: "ALREADY_DONE", reason: "already_checked_out", led: "green", beep: 1, ...ids, lines: [course(slot), name, "Already checked out", `at ${hhmm(rec.checkOutAt)}`] }) };
         }
         if (rec?.checkInAt) return { rejection: reject("checkout_closed", [course(slot), name, "Check-out closed", ""], ids) };
         return { rejection: reject("session_closed", [course(slot), "Class is closed", name, ""], ids) };
@@ -327,14 +327,14 @@ function studentScan(world: World, student: Person, input: ScanInput, deps: Deps
       kind = "check_out";
     } else if (t < w.checkoutFrom) {
       if (t <= w.lateUntil) {
-        return out({ result: "ALREADY_DONE", reason: "already_checked_in", led: "none", beep: 1, ...ids, lines: [course(session), name, "Already checked in", `at ${hhmm(rec.checkInAt)}`] });
+        return out({ result: "ALREADY_DONE", reason: "already_checked_in", led: "green", beep: 1, ...ids, lines: [course(session), name, "Already checked in", `at ${hhmm(rec.checkInAt)}`] });
       }
       return reject("too_early_checkout", [course(session), name, "Too early to check", `out. From ${hhmm(new Date(w.checkoutFrom))}`], ids);
     } else {
       return reject("checkout_closed", [course(session), name, "Check-out closed", ""], ids);
     }
   } else {
-    return out({ result: "ALREADY_DONE", reason: "already_checked_out", led: "none", beep: 1, ...ids, lines: [course(session), name, "Already checked out", `at ${hhmm(rec.checkOutAt)}`] });
+    return out({ result: "ALREADY_DONE", reason: "already_checked_out", led: "green", beep: 1, ...ids, lines: [course(session), name, "Already checked out", `at ${hhmm(rec.checkOutAt)}`] });
   }
 
   // Fingerprint on its own (forgot the card) counts as verified.

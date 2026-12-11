@@ -442,7 +442,7 @@ If `roster_version` differs from the cached one, call `/config`. If `pending_com
 | `VERIFIED` | Fingerprint matched the card owner; recorded | green / 1 |
 | `SUSPECTED_PROXY` | Wrong / no finger; recorded and reported | red / 2 |
 | `ACTION_DONE` | Instructor action applied | green / 1 |
-| `ALREADY_DONE` | Nothing changed (already checked in/out, class already open, still waiting for a finger) | none / 1 |
+| `ALREADY_DONE` | Nothing changed. Already checked in/out or class already open: green / 1 (so every tap shows a light). Still waiting for a finger: none / 1 | green or none / 1 |
 | `REJECTED` | Refused; see `reason` | red / 2 |
 | `UNKNOWN_CREDENTIAL` | Card or slot not registered | red / 2 |
 

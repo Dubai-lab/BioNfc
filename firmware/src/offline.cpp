@@ -221,7 +221,7 @@ static Outcome instructorScan(const Person& p, bool isCard, const String& keypad
   for (auto& s : sessions) {
     if (s.closedAt || s.instructorId != p.id) continue;
     if (at >= s.openedAt && at - s.openedAt < (uint32_t)CLOSE_GUARD_MIN * 60) {
-      return mk("ALREADY_DONE", "none", 1, courseLine(s.name, s.code), "Class already open", "Scan again later", "to close it",
+      return mk("ALREADY_DONE", "green", 1, courseLine(s.name, s.code), "Class already open", "Scan again later", "to close it",
                 "class_already_open");
     }
     return closeSession(s, at);
@@ -334,7 +334,7 @@ static Session* pickStudentSession(const Person& p, uint32_t at, Outcome& reject
       if (done) {
         Att* rec = findAtt(done->id, p.id);
         if (rec && rec->outAt) {
-          rejection = mk("ALREADY_DONE", "none", 1, course, p.nameLcd, "Already checked out", "at " + hhmm(rec->outAt), "already_checked_out");
+          rejection = mk("ALREADY_DONE", "green", 1, course, p.nameLcd, "Already checked out", "at " + hhmm(rec->outAt), "already_checked_out");
         } else if (rec && rec->inAt) {
           rejection = reject("checkout_closed", course, p.nameLcd, "Check-out closed", "");
         } else {
@@ -393,14 +393,14 @@ static Outcome studentScan(const Person& p, bool isCard, const String& value, ui
       checkout = true;
     } else if (at < w.checkoutFrom) {
       if (at <= w.lateUntil) {
-        return mk("ALREADY_DONE", "none", 1, course, p.nameLcd, "Already checked in", "at " + hhmm(rec->inAt), "already_checked_in");
+        return mk("ALREADY_DONE", "green", 1, course, p.nameLcd, "Already checked in", "at " + hhmm(rec->inAt), "already_checked_in");
       }
       return reject("too_early_checkout", course, p.nameLcd, "Too early to check", "out. From " + hhmm(w.checkoutFrom));
     } else {
       return reject("checkout_closed", course, p.nameLcd, "Check-out closed", "");
     }
   } else {
-    return mk("ALREADY_DONE", "none", 1, course, p.nameLcd, "Already checked out", "at " + hhmm(rec->outAt), "already_checked_out");
+    return mk("ALREADY_DONE", "green", 1, course, p.nameLcd, "Already checked out", "at " + hhmm(rec->outAt), "already_checked_out");
   }
 
   // A fingerprint on its own (forgot the card) counts as verified.
