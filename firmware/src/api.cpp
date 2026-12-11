@@ -5,6 +5,7 @@
 #include <esp_random.h>
 #include "config.h"
 #include "rtc_time.h"
+#include "ca_certs.h"
 
 namespace api {
 
@@ -28,6 +29,28 @@ static void noteServerTime(const String& body) {
   if (e > s) rtc_time::syncFromIso(body.substring(s, e).c_str());
 }
 
+// One long-lived client per scheme, kept open between requests (keep-alive): a new HTTPS
+// handshake costs the ESP32 about a second. They are static, so they outlive every HTTPClient
+// that uses them (HTTPClient's destructor still touches its client).
+static WiFiClient plain;
+static WiFiClientSecure secure;
+static bool secureReady = false;
+
+// Certificate dates cannot be checked without a clock (first boot with a flat RTC battery).
+// Ask the server for the time over an unchecked connection WITHOUT the device key: every
+// reply, even a 401, carries server_time. Nothing secret is sent.
+static void clockFromServer() {
+  Serial.println("[API] clock not set: asking the server for the time (no key sent)");
+  WiFiClientSecure tmp;  // declared before HTTPClient, see above
+  tmp.setInsecure();
+  HTTPClient h;
+  if (!h.begin(tmp, String(SERVER_URL) + "/api/device/config")) return;
+  h.setConnectTimeout(HTTP_CONNECT_MS);
+  h.setTimeout(HTTP_TIMEOUT_MS);
+  if (h.GET() > 0) noteServerTime(h.getString());
+  h.end();
+}
+
 static Resp request(const char* method, const char* path, const String* json) {
   Resp r;
   if (!wifiUp()) {
@@ -35,18 +58,18 @@ static Resp request(const char* method, const char* path, const String* json) {
     return r;
   }
   const String url = String(SERVER_URL) + path;
-  // The clients must be declared BEFORE HTTPClient: locals are destroyed in reverse order,
-  // and HTTPClient's destructor still uses its client (crash on an unreachable server).
-  WiFiClient plain;
-  WiFiClientSecure secure;
   HTTPClient http;
   bool started;
   if (url.startsWith("https://")) {
-#if defined(SERVER_ROOT_CA)
-    secure.setCACert(SERVER_ROOT_CA);
-#else
-    secure.setInsecure();  // development only: add SERVER_ROOT_CA to secrets.h for a real deployment
-#endif
+    if (!rtc_time::valid()) clockFromServer();
+    if (!rtc_time::valid()) {
+      r.status = -102;  // still no clock: do not send the key unchecked
+      return r;
+    }
+    if (!secureReady) {
+      secure.setCACert(SERVER_ROOT_CA);  // the server must prove who it is (ca_certs.h)
+      secureReady = true;
+    }
     started = http.begin(secure, url);
   } else {
     started = http.begin(plain, url);
@@ -57,7 +80,7 @@ static Resp request(const char* method, const char* path, const String* json) {
   }
   http.setConnectTimeout(HTTP_CONNECT_MS);
   http.setTimeout(HTTP_TIMEOUT_MS);
-  http.setReuse(false);
+  http.setReuse(true);
   http.addHeader("X-Device-Key", DEVICE_KEY);
   http.addHeader("Accept", "application/json");
   const uint32_t t0 = millis();
@@ -68,6 +91,11 @@ static Resp request(const char* method, const char* path, const String* json) {
     r.status = http.sendRequest(method);
   }
   if (r.status > 0) r.body = http.getString();
+  if (r.status <= 0) {
+    // drop a dead keep-alive connection so the next request starts clean
+    plain.stop();
+    secure.stop();
+  }
   http.end();
   Serial.printf("[API] %s %s -> %d (%lu ms)\n", method, path, r.status, (unsigned long)(millis() - t0));
   if (r.status > 0) noteServerTime(r.body);

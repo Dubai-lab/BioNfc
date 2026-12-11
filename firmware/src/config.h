@@ -74,7 +74,7 @@ constexpr uint32_t SERIAL_BAUD = 115200;
 #error "Create firmware/src/secrets.h from secrets.example.h (Wi-Fi, server URL, device key)"
 #endif
 
-#define FIRMWARE_VERSION "1.1.0"
+#define FIRMWARE_VERSION "1.2.0"
 
 // Name on the network: Wi-Fi hostname and OTA target "attendance-device.local".
 // Give each device its own name when there are several (and match secrets.ini ota_host).

@@ -5,7 +5,8 @@
 #define WIFI_SSID     "your-2.4GHz-network"
 #define WIFI_PASSWORD "your-wifi-password"
 
-// The PC running `npm run dev` (its LAN address, not localhost), or the deployed site.
+// The deployed site (https://bio-nfc.vercel.app), or for local testing the PC running
+// `npm run dev` by its LAN address (not localhost).
 #define SERVER_URL    "http://192.168.1.83:3000"
 
 // From the website: Admin > Rooms & Devices > Add device (shown once).

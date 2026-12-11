@@ -1,6 +1,7 @@
 #include "rtc_time.h"
 #include <RTClib.h>
 #include <Wire.h>
+#include <sys/time.h>
 #include "config.h"
 
 namespace rtc_time {
@@ -12,9 +13,14 @@ static uint32_t baseMillis = 0;
 static uint32_t lastRtcRead = 0;
 constexpr uint32_t RTC_REREAD_MS = 10UL * 60UL * 1000UL;
 
+// Also sets the ESP32's own clock: HTTPS needs it to check certificate dates.
 static void rebase(uint32_t epoch) {
   baseMs = (uint64_t)epoch * 1000ULL;
   baseMillis = millis();
+  if (DateTime(epoch).year() >= 2025) {
+    timeval tv = {(time_t)epoch, 0};
+    settimeofday(&tv, nullptr);
+  }
 }
 
 bool begin() {
