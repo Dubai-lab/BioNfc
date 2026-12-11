@@ -44,8 +44,8 @@ a wire without updating both.
 | LCD + DS3231 | SCL | **GPIO22** | LCD VCC 5 V; DS3231 VCC **3.3 V** |
 | Keypad 4x3 | pins 1–4 (rows R1–R4) | **GPIO4, 16, 19, 27** | pins counted from the left, keys facing you |
 | Keypad 4x3 | pins 5–7 (columns C1–C3) | **GPIO2, 12, 15** | strapping pins, see below |
-| Green LED (via 220 Ω) | + | **GPIO25** | − to GND |
-| Red LED (via 220 Ω) | + | **GPIO26** | − to GND |
+| Green LED (via 220 Ω) | + | **GPIO26** | − to GND |
+| Red LED (via 220 Ω) | + | **GPIO25** | − to GND |
 | Buzzer (active) | + | **GPIO33** | − to GND |
 
 If the keypad reports the wrong keys, swap the row or column order **in `config.h`**. Never rewire.

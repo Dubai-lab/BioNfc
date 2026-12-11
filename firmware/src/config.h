@@ -55,8 +55,8 @@ constexpr char KEYPAD_KEYS[KEYPAD_ROWS][KEYPAD_COLS] = {
 constexpr uint16_t KEYPAD_DEBOUNCE_MS = 30;
 
 // ---------------------------------------------------------------- feedback
-constexpr int PIN_LED_GREEN = 25;  // via 220 ohm
-constexpr int PIN_LED_RED   = 26;  // via 220 ohm
+constexpr int PIN_LED_GREEN = 26;  // via 220 ohm (as wired on the real device, 11 Dec 2026)
+constexpr int PIN_LED_RED   = 25;  // via 220 ohm
 constexpr int PIN_BUZZER    = 33;  // 5 V active buzzer, + to GPIO, - to GND
 
 // ---------------------------------------------------------------- time
@@ -74,7 +74,7 @@ constexpr uint32_t SERIAL_BAUD = 115200;
 #error "Create firmware/src/secrets.h from secrets.example.h (Wi-Fi, server URL, device key)"
 #endif
 
-#define FIRMWARE_VERSION "1.2.3"
+#define FIRMWARE_VERSION "1.2.4"
 
 // Name on the network: Wi-Fi hostname and OTA target "attendance-device.local".
 // Give each device its own name when there are several (and match secrets.ini ota_host).

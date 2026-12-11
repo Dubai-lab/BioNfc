@@ -89,8 +89,8 @@ ESP32-WROOM-32 38-pin dev board · AS608 optical fingerprint sensor (UART) · RC
 | LCD + DS3231 | SCL | **GPIO22** | LCD VCC 5 V; DS3231 VCC **3.3 V** |
 | Keypad 4x3 | Pin 1–4 (rows R1–R4) | **GPIO4, 16, 19, 27** | pins counted from the left, keys facing you |
 | Keypad 4x3 | Pin 5–7 (cols C1–C3) | **GPIO2, 12, 15** | strapping pins: firmware must not drive them at boot; "don't hold a key while powering on" |
-| Green LED (via 220 Ω) | + | **GPIO25** | |
-| Red LED (via 220 Ω) | + | **GPIO26** | |
+| Green LED (via 220 Ω) | + | **GPIO26** | |
+| Red LED (via 220 Ω) | + | **GPIO25** | |
 | Buzzer (active) | + | **GPIO33** | − to GND |
 
 If the keypad reads wrong keys, swap the row/column order **in code** (`firmware/src/config.h`), never rewire. Put every pin in `config.h` as a named constant.
