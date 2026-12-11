@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/field";
 import { createPerson, updatePerson } from "../actions";
-import { emptyPerson, personSchema, type PersonValues } from "../schema";
+import { DEPARTMENTS, emptyPerson, personSchema, type PersonValues } from "../schema";
 
 export type { PersonValues };
 
@@ -17,7 +17,7 @@ export type { PersonValues };
 export function PersonForm({ id, initial }: { id?: string; initial: PersonValues }) {
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [created, setCreated] = useState<{ id: string; tempPassword: string; emailed: boolean; name: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; tempPassword: string; emailed: boolean; loginId: string; name: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   const set = (k: keyof PersonValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -57,6 +57,12 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
           {created.emailed ? "The welcome email has been sent. " : "The welcome email is queued. "}
           If it doesn&apos;t arrive, give this temporary password in person. It is shown only now, and must be changed at first sign-in.
         </p>
+        {v.role === "instructor" && (
+          <p className="mt-4 text-sm">
+            Staff number <span className="ml-1 rounded-md border border-border bg-muted px-2 py-1 font-mono select-all">{created.loginId}</span>
+            <span className="ml-2 text-muted-foreground">also used to sign in</span>
+          </p>
+        )}
         <p className="mt-4 inline-block rounded-md border border-border bg-muted px-3 py-2 font-mono text-lg tracking-wide select-all">{created.tempPassword}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href={`/admin/people/${created.id}`} className={buttonVariants()}>Assign card and fingerprint</Link>
@@ -103,11 +109,15 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
       )}
       {v.role === "instructor" && (
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Staff number" htmlFor="staff_number" hint={err("staff_number") ?? "Also used to sign in"}>
-            <Input id="staff_number" value={v.staff_number} onChange={set("staff_number")} placeholder="STF/014" className="h-9 font-mono uppercase placeholder:normal-case" aria-invalid={!!errors.staff_number} />
+          <Field label="Staff number" htmlFor="staff_number" hint={id ? "Also used to sign in. It cannot be changed." : "Given automatically when you create the account"}>
+            <Input id="staff_number" value={id ? v.staff_number : "Assigned automatically"} readOnly disabled className="h-9 font-mono" />
           </Field>
           <Field label="Department" htmlFor="department" hint={err("department")}>
-            <Input id="department" value={v.department} onChange={set("department")} className="h-9" />
+            <Select id="department" value={v.department} onChange={set("department")} className="h-9" aria-invalid={!!errors.department}>
+              <option value="" disabled>Choose a department</option>
+              {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              {v.department && !(DEPARTMENTS as readonly string[]).includes(v.department) && <option value={v.department}>{v.department}</option>}
+            </Select>
           </Field>
         </div>
       )}

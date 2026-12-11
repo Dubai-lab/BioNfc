@@ -23,8 +23,12 @@ function makeTempPassword() {
 
 const ROLE_LABEL = { admin: "administrator", instructor: "instructor", student: "student" } as const;
 
-function loginIdOf(v: PersonInput) {
-  return v.role === "student" ? v.reg_number : v.role === "instructor" ? v.staff_number : v.email;
+/** Next free staff number: STF/001, STF/002, ... (one more than the highest in use). */
+async function nextStaffNumber() {
+  const { data, error } = await getAdminSupabase().from("instructors").select("staff_number").like("staff_number", "STF/%");
+  if (error) throw new Error(`staff numbers: ${error.message}`);
+  const max = Math.max(0, ...(data ?? []).map((r) => Number(/^STF\/(\d+)$/.exec(r.staff_number)?.[1] ?? 0)));
+  return `STF/${String(max + 1).padStart(3, "0")}`;
 }
 
 async function assertUnique(v: PersonInput, exceptId?: string) {
@@ -34,23 +38,31 @@ async function assertUnique(v: PersonInput, exceptId?: string) {
     exceptId ? emailQ.neq("id", exceptId) : emailQ,
     v.role === "student"
       ? (exceptId ? db.from("students").select("profile_id").eq("reg_number", v.reg_number).neq("profile_id", exceptId) : db.from("students").select("profile_id").eq("reg_number", v.reg_number))
-      : v.role === "instructor"
-        ? (exceptId ? db.from("instructors").select("profile_id").eq("staff_number", v.staff_number).neq("profile_id", exceptId) : db.from("instructors").select("profile_id").eq("staff_number", v.staff_number))
-        : Promise.resolve({ data: [] as unknown[] }),
+      : Promise.resolve({ data: [] as unknown[] }),
   ]);
   if (e && e.length) throw new ActionError(`${v.email} is already used by another account.`);
-  if (other.data && other.data.length) throw new ActionError(v.role === "student" ? `Registration number ${v.reg_number} is already used.` : `Staff number ${(v as { staff_number: string }).staff_number} is already used.`);
+  if (other.data && other.data.length && v.role === "student") throw new ActionError(`Registration number ${v.reg_number} is already used.`);
 }
 
-async function insertRoleRow(v: PersonInput, id: string) {
+/** Inserts the student/instructor row and returns the sign-in ID (reg number, generated staff number, or email). */
+async function insertRoleRow(v: PersonInput, id: string): Promise<string> {
   const db = getAdminSupabase();
   if (v.role === "student") {
     const { error } = await db.from("students").insert({ profile_id: id, reg_number: v.reg_number, programme: v.programme || null, year_of_study: v.year_of_study ?? null });
     if (error) dbError(error, { reg_number: `Registration number ${v.reg_number} is already used.` });
-  } else if (v.role === "instructor") {
-    const { error } = await db.from("instructors").insert({ profile_id: id, staff_number: v.staff_number, department: v.department || null });
-    if (error) dbError(error, { staff_number: `Staff number ${v.staff_number} is already used.` });
+    return v.reg_number;
   }
+  if (v.role === "instructor") {
+    // two admins adding instructors at the same moment can pick the same number: retry
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const staff = await nextStaffNumber();
+      const { error } = await db.from("instructors").insert({ profile_id: id, staff_number: staff, department: v.department });
+      if (!error) return staff;
+      if (error.code !== "23505" || !`${error.message} ${error.details ?? ""}`.includes("staff_number")) dbError(error);
+    }
+    throw new Error("could not assign a free staff number");
+  }
+  return v.email;
 }
 
 /** Creates the auth user + profile + role row and queues the welcome email. Rolls back on failure. */
@@ -70,11 +82,12 @@ async function createAccount(v: PersonInput, actorId: string, opts: { sendNow: b
     throw new Error(`create user: ${error?.message}`);
   }
   const id = data.user.id;
+  let loginId: string;
   try {
     // the insert trigger may have run before app_metadata was written: set everything explicitly
     const { error: pErr } = await admin.from("profiles").update({ role: v.role, full_name: v.full_name, phone: v.phone || null, must_change_password: true }).eq("id", id);
     if (pErr) throw new Error(`profile: ${pErr.message}`);
-    await insertRoleRow(v, id);
+    loginId = await insertRoleRow(v, id);
   } catch (err) {
     await admin.auth.admin.deleteUser(id);
     throw err;
@@ -82,18 +95,18 @@ async function createAccount(v: PersonInput, actorId: string, opts: { sendNow: b
 
   let emailed = false;
   try {
-    const mail = welcomeEmail({ fullName: v.full_name, email: v.email, loginId: loginIdOf(v), tempPassword, role: ROLE_LABEL[v.role] });
+    const mail = welcomeEmail({ fullName: v.full_name, email: v.email, loginId, tempPassword, role: ROLE_LABEL[v.role] });
     emailed = (await queueEmail({ to: v.email, ...mail }, { sendNow: opts.sendNow })).sent;
   } catch (err) {
     console.error("[createAccount] welcome email", err);
   }
-  await writeAudit({ actorId, action: "person.create", entity: "profile", entityId: id, after: { role: v.role, full_name: v.full_name, email: v.email, login: loginIdOf(v) } });
-  return { id, tempPassword, emailed };
+  await writeAudit({ actorId, action: "person.create", entity: "profile", entityId: id, after: { role: v.role, full_name: v.full_name, email: v.email, login: loginId } });
+  return { id, tempPassword, emailed, loginId };
 }
 
 // ---------------------------------------------------------------- people
 
-export async function createPerson(input: unknown): Promise<ActionResult<{ id: string; tempPassword: string; emailed: boolean }>> {
+export async function createPerson(input: unknown): Promise<ActionResult<{ id: string; tempPassword: string; emailed: boolean; loginId: string }>> {
   return act("createPerson", async (actor) => {
     const v = personSchema.parse(input);
     const r = await createAccount(v, actor.id, { sendNow: true });
@@ -131,8 +144,8 @@ export async function updatePerson(id: string, input: unknown): Promise<ActionRe
       const { error: sErr } = await db.from("students").update({ reg_number: v.reg_number, programme: v.programme || null, year_of_study: v.year_of_study ?? null }).eq("profile_id", id);
       if (sErr) dbError(sErr, { reg_number: `Registration number ${v.reg_number} is already used.` });
     } else if (v.role === "instructor") {
-      const { error: iErr } = await db.from("instructors").update({ staff_number: v.staff_number, department: v.department || null }).eq("profile_id", id);
-      if (iErr) dbError(iErr, { staff_number: `Staff number ${v.staff_number} is already used.` });
+      const { error: iErr } = await db.from("instructors").update({ department: v.department }).eq("profile_id", id); // staff number never changes
+      if (iErr) dbError(iErr);
     }
     await writeAudit({ actorId: actor.id, action: "person.update", entity: "profile", entityId: id, before, after: v });
     if (v.full_name !== before.full_name) await bumpRoster(null); // the name is shown on the LCD
