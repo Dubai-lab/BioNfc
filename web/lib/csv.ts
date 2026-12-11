@@ -36,13 +36,16 @@ const ALIASES: Record<string, string[]> = {
   phone: ["phone", "phone number", "telephone", "tel", "mobile"],
 };
 
+/** Student import columns that must be present (registration numbers are generated, so a reg_number column is ignored). */
+const REQUIRED = ["full_name", "email", "programme"];
+
 /** Header row → known column names; data rows → objects. Lines are counted as in the file (header = 1). */
 export function csvToRecords(text: string): { records: { line: number; values: Record<string, string> }[]; unknownHeaders: string[]; missing: string[] } {
   const rows = parseCsv(text);
-  if (rows.length === 0) return { records: [], unknownHeaders: [], missing: ["reg_number", "full_name", "email"] };
+  if (rows.length === 0) return { records: [], unknownHeaders: [], missing: [...REQUIRED] };
   const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, " "));
   const keys = header.map((h) => Object.entries(ALIASES).find(([, names]) => names.includes(h))?.[0] ?? null);
-  const missing = ["reg_number", "full_name", "email"].filter((k) => !keys.includes(k));
+  const missing = REQUIRED.filter((k) => !keys.includes(k));
   const unknownHeaders = rows[0].filter((_, i) => !keys[i] && rows[0][i].trim());
   const records = rows.slice(1).map((r, i) => {
     const values: Record<string, string> = {};

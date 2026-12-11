@@ -57,9 +57,9 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
           {created.emailed ? "The welcome email has been sent. " : "The welcome email is queued. "}
           If it doesn&apos;t arrive, give this temporary password in person. It is shown only now, and must be changed at first sign-in.
         </p>
-        {v.role === "instructor" && (
+        {v.role !== "admin" && (
           <p className="mt-4 text-sm">
-            Staff number <span className="ml-1 rounded-md border border-border bg-muted px-2 py-1 font-mono select-all">{created.loginId}</span>
+            {v.role === "student" ? "Registration number" : "Staff number"} <span className="ml-1 rounded-md border border-border bg-muted px-2 py-1 font-mono select-all">{created.loginId}</span>
             <span className="ml-2 text-muted-foreground">also used to sign in</span>
           </p>
         )}
@@ -96,11 +96,11 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
 
       {v.role === "student" && (
         <div className="grid gap-5 sm:grid-cols-[1fr_1fr_8rem]">
-          <Field label="Registration number" htmlFor="reg_number" hint={err("reg_number") ?? "Also used to sign in"}>
-            <Input id="reg_number" value={v.reg_number} onChange={set("reg_number")} placeholder="2022/BSE/001" className="h-9 font-mono uppercase placeholder:normal-case" aria-invalid={!!errors.reg_number} />
+          <Field label="Registration number" htmlFor="reg_number" hint={id ? "Also used to sign in. It cannot be changed." : "Given automatically, e.g. 2026/BSE/001"}>
+            <Input id="reg_number" value={id ? v.reg_number : "Assigned automatically"} readOnly disabled className="h-9 font-mono" />
           </Field>
           <Field label="Programme" htmlFor="programme" hint={err("programme")}>
-            <Input id="programme" value={v.programme} onChange={set("programme")} placeholder="Software Engineering" className="h-9" />
+            <ListSelect id="programme" value={v.programme} onChange={set("programme")} placeholder="Choose a programme" invalid={!!errors.programme} />
           </Field>
           <Field label="Year" htmlFor="year_of_study" hint={err("year_of_study")}>
             <Input id="year_of_study" inputMode="numeric" value={v.year_of_study} onChange={set("year_of_study")} className="h-9" aria-invalid={!!errors.year_of_study} />
@@ -113,11 +113,7 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
             <Input id="staff_number" value={id ? v.staff_number : "Assigned automatically"} readOnly disabled className="h-9 font-mono" />
           </Field>
           <Field label="Department" htmlFor="department" hint={err("department")}>
-            <Select id="department" value={v.department} onChange={set("department")} className="h-9" aria-invalid={!!errors.department}>
-              <option value="" disabled>Choose a department</option>
-              {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
-              {v.department && !(DEPARTMENTS as readonly string[]).includes(v.department) && <option value={v.department}>{v.department}</option>}
-            </Select>
+            <ListSelect id="department" value={v.department} onChange={set("department")} placeholder="Choose a department" invalid={!!errors.department} />
           </Field>
         </div>
       )}
@@ -134,5 +130,16 @@ export function PersonForm({ id, initial }: { id?: string; initial: PersonValues
         {!id && <Link href={`/admin/people?role=${v.role}`} className={buttonVariants({ variant: "ghost", className: "h-9" })}>Cancel</Link>}
       </div>
     </form>
+  );
+}
+
+/** Department / programme drop-down. A saved value no longer in the list still shows, so editing doesn't hide it. */
+function ListSelect({ id, value, onChange, placeholder, invalid }: { id: string; value: string; onChange: React.ChangeEventHandler<HTMLSelectElement>; placeholder: string; invalid: boolean }) {
+  return (
+    <Select id={id} value={value} onChange={onChange} className="h-9" aria-invalid={invalid}>
+      <option value="" disabled>{placeholder}</option>
+      {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+      {value && !(DEPARTMENTS as readonly string[]).includes(value) && <option value={value}>{value}</option>}
+    </Select>
   );
 }

@@ -9,9 +9,10 @@ import { Field, Select } from "@/components/field";
 import { Panel } from "@/components/stat";
 import { Tag } from "@/components/link-tabs";
 import { csvToRecords } from "@/lib/csv";
+import { DEPARTMENTS } from "../schema";
 import { importStudents, previewStudentImport, type ImportResult, type PreviewRow } from "../actions";
 
-const TEMPLATE = "reg_number,full_name,email,programme,year,phone\n2022/BSE/002,Aline Uwase,aline.uwase@example.rw,Software Engineering,2,+250 788 111 222\n";
+const TEMPLATE = "full_name,email,programme,year,phone\nAline Uwase,aline.uwase@example.rw,Software Engineering,2,+250 788 111 222\n";
 
 export function ImportForm({ courses }: { courses: { id: string; code: string; name: string }[] }) {
   const [fileName, setFileName] = useState<string | null>(null);
@@ -72,8 +73,9 @@ export function ImportForm({ courses }: { courses: { id: string; code: string; n
       <Panel title="1. Choose the file">
         <div className="space-y-3 px-4 py-4 text-sm">
           <p className="text-muted-foreground">
-            A CSV with a header row: <span className="font-mono text-xs text-foreground">reg_number, full_name, email</span> (required),{" "}
-            <span className="font-mono text-xs text-foreground">programme, year, phone</span> (optional). From Excel: File → Save as → CSV.
+            A CSV with a header row: <span className="font-mono text-xs text-foreground">full_name, email, programme</span> (required),{" "}
+            <span className="font-mono text-xs text-foreground">year, phone</span> (optional). Programme is one of {DEPARTMENTS.join(", ")}.
+            Registration numbers are given automatically. From Excel: File → Save as → CSV.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <label className={buttonVariants({ variant: "outline" })}>
@@ -117,7 +119,6 @@ function PreviewTable({ rows }: { rows: PreviewRow[] }) {
         <thead className="sticky top-0 bg-card">
           <tr className="text-left text-xs text-muted-foreground">
             <th className="px-4 py-2 font-normal">Line</th>
-            <th className="px-4 py-2 font-normal">Reg number</th>
             <th className="px-4 py-2 font-normal">Name</th>
             <th className="px-4 py-2 font-normal">Email</th>
             <th className="px-4 py-2 font-normal">Check</th>
@@ -127,7 +128,6 @@ function PreviewTable({ rows }: { rows: PreviewRow[] }) {
           {rows.map((r) => (
             <tr key={r.line} className="border-t border-border/70 align-top">
               <td className="px-4 py-2 font-mono text-xs text-muted-foreground nums">{r.line}</td>
-              <td className="px-4 py-2 font-mono text-xs">{r.row?.reg_number ?? r.values.reg_number}</td>
               <td className="px-4 py-2">{r.values.full_name}</td>
               <td className="px-4 py-2 text-muted-foreground">{r.row?.email ?? r.values.email}</td>
               <td className="px-4 py-2">{r.errors.length === 0 ? <Tag tone="ok">OK</Tag> : <span className="text-xs text-proxy">{r.errors.join("; ")}</span>}</td>

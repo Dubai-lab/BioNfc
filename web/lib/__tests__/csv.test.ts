@@ -19,7 +19,7 @@ describe("CSV import", () => {
   });
 
   it("reports required columns that are missing", () => {
-    expect(csvToRecords("name,phone\nA,1").missing).toEqual(["reg_number", "email"]);
+    expect(csvToRecords("name,phone\nA,1").missing).toEqual(["email", "programme"]);
   });
 });
 

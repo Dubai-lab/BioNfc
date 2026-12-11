@@ -11,7 +11,8 @@ import { shortName } from "@/lib/attendance/lcd";
 import { flushOutbox, queueEmail, welcomeEmail } from "@/lib/mail";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { personSchema, studentRowSchema, type PersonInput } from "./schema";
+import { kigaliDate } from "@/lib/time";
+import { PROGRAMME_CODE, personSchema, studentRowSchema, type PersonInput } from "./schema";
 
 // ---------------------------------------------------------------- helpers
 
@@ -23,45 +24,44 @@ function makeTempPassword() {
 
 const ROLE_LABEL = { admin: "administrator", instructor: "instructor", student: "student" } as const;
 
-/** Next free staff number: STF/001, STF/002, ... (one more than the highest in use). */
-async function nextStaffNumber() {
-  const { data, error } = await getAdminSupabase().from("instructors").select("staff_number").like("staff_number", "STF/%");
-  if (error) throw new Error(`staff numbers: ${error.message}`);
-  const max = Math.max(0, ...(data ?? []).map((r) => Number(/^STF\/(\d+)$/.exec(r.staff_number)?.[1] ?? 0)));
-  return `STF/${String(max + 1).padStart(3, "0")}`;
+/** Next free number after `prefix` (e.g. "STF/" or "2026/BSE/"): one more than the highest in use, 3 digits. */
+async function nextNumber(table: "instructors" | "students", column: "staff_number" | "reg_number", prefix: string) {
+  const { data, error } = await getAdminSupabase().from(table).select(column).like(column, `${prefix}%`);
+  if (error) throw new Error(`${column}: ${error.message}`);
+  const max = Math.max(0, ...((data ?? []) as Record<string, string>[]).map((r) => {
+    const rest = r[column].slice(prefix.length);
+    return /^\d+$/.test(rest) ? Number(rest) : 0;
+  }));
+  return `${prefix}${String(max + 1).padStart(3, "0")}`;
+}
+
+/** Inserts a row with a generated number; two admins adding people at the same moment can pick the same one: retry. */
+async function insertNumbered(
+  table: "instructors" | "students", column: "staff_number" | "reg_number", prefix: string, row: Record<string, unknown>,
+): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const value = await nextNumber(table, column, prefix);
+    const { error } = await getAdminSupabase().from(table).insert({ ...row, [column]: value });
+    if (!error) return value;
+    if (error.code !== "23505" || !`${error.message} ${error.details ?? ""}`.includes(column)) dbError(error);
+  }
+  throw new Error(`could not assign a free ${column}`);
 }
 
 async function assertUnique(v: PersonInput, exceptId?: string) {
   const db = getAdminSupabase();
   const emailQ = db.from("profiles").select("id").eq("email", v.email);
-  const [{ data: e }, other] = await Promise.all([
-    exceptId ? emailQ.neq("id", exceptId) : emailQ,
-    v.role === "student"
-      ? (exceptId ? db.from("students").select("profile_id").eq("reg_number", v.reg_number).neq("profile_id", exceptId) : db.from("students").select("profile_id").eq("reg_number", v.reg_number))
-      : Promise.resolve({ data: [] as unknown[] }),
-  ]);
+  const { data: e } = await (exceptId ? emailQ.neq("id", exceptId) : emailQ);
   if (e && e.length) throw new ActionError(`${v.email} is already used by another account.`);
-  if (other.data && other.data.length && v.role === "student") throw new ActionError(`Registration number ${v.reg_number} is already used.`);
 }
 
-/** Inserts the student/instructor row and returns the sign-in ID (reg number, generated staff number, or email). */
+/** Inserts the student/instructor row and returns the sign-in ID: generated reg number (2026/BSE/001), staff number (STF/001), or email. */
 async function insertRoleRow(v: PersonInput, id: string): Promise<string> {
-  const db = getAdminSupabase();
   if (v.role === "student") {
-    const { error } = await db.from("students").insert({ profile_id: id, reg_number: v.reg_number, programme: v.programme || null, year_of_study: v.year_of_study ?? null });
-    if (error) dbError(error, { reg_number: `Registration number ${v.reg_number} is already used.` });
-    return v.reg_number;
+    const prefix = `${kigaliDate().slice(0, 4)}/${PROGRAMME_CODE[v.programme]}/`;
+    return insertNumbered("students", "reg_number", prefix, { profile_id: id, programme: v.programme, year_of_study: v.year_of_study ?? null });
   }
-  if (v.role === "instructor") {
-    // two admins adding instructors at the same moment can pick the same number: retry
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const staff = await nextStaffNumber();
-      const { error } = await db.from("instructors").insert({ profile_id: id, staff_number: staff, department: v.department });
-      if (!error) return staff;
-      if (error.code !== "23505" || !`${error.message} ${error.details ?? ""}`.includes("staff_number")) dbError(error);
-    }
-    throw new Error("could not assign a free staff number");
-  }
+  if (v.role === "instructor") return insertNumbered("instructors", "staff_number", "STF/", { profile_id: id, department: v.department });
   return v.email;
 }
 
@@ -141,8 +141,8 @@ export async function updatePerson(id: string, input: unknown): Promise<ActionRe
     const { error: pErr } = await db.from("profiles").update({ full_name: v.full_name, phone: v.phone || null }).eq("id", id);
     if (pErr) dbError(pErr);
     if (v.role === "student") {
-      const { error: sErr } = await db.from("students").update({ reg_number: v.reg_number, programme: v.programme || null, year_of_study: v.year_of_study ?? null }).eq("profile_id", id);
-      if (sErr) dbError(sErr, { reg_number: `Registration number ${v.reg_number} is already used.` });
+      const { error: sErr } = await db.from("students").update({ programme: v.programme, year_of_study: v.year_of_study ?? null }).eq("profile_id", id); // reg number never changes
+      if (sErr) dbError(sErr);
     } else if (v.role === "instructor") {
       const { error: iErr } = await db.from("instructors").update({ department: v.department }).eq("profile_id", id); // staff number never changes
       if (iErr) dbError(iErr);
@@ -238,23 +238,14 @@ export async function previewStudentImport(rows: { line: number; values: Record<
       const r = studentRowSchema.safeParse(values);
       return r.success ? { line, values, row: { ...r.data, line }, errors: [] } : { line, values, errors: r.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`) };
     });
-    const regs = out.flatMap((r) => (r.row ? [r.row.reg_number] : []));
     const emails = out.flatMap((r) => (r.row ? [r.row.email] : []));
-    const [{ data: takenRegs }, { data: takenEmails }] = await Promise.all([
-      regs.length ? db.from("students").select("reg_number").in("reg_number", regs) : Promise.resolve({ data: [] as { reg_number: string }[] }),
-      emails.length ? db.from("profiles").select("email").in("email", emails) : Promise.resolve({ data: [] as { email: string }[] }),
-    ]);
-    const regSet = new Set((takenRegs ?? []).map((r) => r.reg_number));
+    const { data: takenEmails } = emails.length ? await db.from("profiles").select("email").in("email", emails) : { data: [] as { email: string }[] };
     const emailSet = new Set((takenEmails ?? []).map((r) => r.email));
-    const seenReg = new Map<string, number>();
     const seenEmail = new Map<string, number>();
     for (const r of out) {
       if (!r.row) continue;
-      if (regSet.has(r.row.reg_number)) r.errors.push(`${r.row.reg_number} already exists`);
       if (emailSet.has(r.row.email)) r.errors.push(`${r.row.email} already has an account`);
-      if (seenReg.has(r.row.reg_number)) r.errors.push(`same registration number as line ${seenReg.get(r.row.reg_number)}`);
       if (seenEmail.has(r.row.email)) r.errors.push(`same email as line ${seenEmail.get(r.row.email)}`);
-      seenReg.set(r.row.reg_number, r.line);
       seenEmail.set(r.row.email, r.line);
     }
     return { ok: true, data: out };
@@ -278,15 +269,15 @@ export async function importStudents(rows: ImportRow[], courseId: string | null)
     for (const raw of rows) {
       const v = studentRowSchema.safeParse(raw);
       if (!v.success) {
-        results.push({ line: raw.line, reg_number: String(raw.reg_number ?? ""), full_name: String(raw.full_name ?? ""), status: "failed", error: v.error.issues[0]?.message });
+        results.push({ line: raw.line, reg_number: "", full_name: String(raw.full_name ?? ""), status: "failed", error: v.error.issues[0]?.message });
         continue;
       }
       try {
-        const { id } = await createAccount({ role: "student", ...v.data }, actor.id, { sendNow: false });
+        const { id, loginId } = await createAccount({ role: "student", ...v.data }, actor.id, { sendNow: false });
         created.push(id);
-        results.push({ line: raw.line, reg_number: v.data.reg_number, full_name: v.data.full_name, status: "created" });
+        results.push({ line: raw.line, reg_number: loginId, full_name: v.data.full_name, status: "created" });
       } catch (err) {
-        results.push({ line: raw.line, reg_number: v.data.reg_number, full_name: v.data.full_name, status: "failed", error: err instanceof ActionError ? err.message : "server error" });
+        results.push({ line: raw.line, reg_number: "", full_name: v.data.full_name, status: "failed", error: err instanceof ActionError ? err.message : "server error" });
         if (!(err instanceof ActionError)) console.error("[importStudents]", err);
       }
     }
