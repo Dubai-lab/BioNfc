@@ -127,7 +127,7 @@ npm run sim -- demo --date 2027-01-11          # a full class, then cleans up (-
 | Page | What it does |
 |---|---|
 | Dashboard | Today's classes (not started / open / closed), instructor-late and suspected-proxy alerts, devices online/offline with queue length, today's attendance %. |
-| People | Students, instructors and admins: add one, or **import students from CSV** (`reg_number, full_name, email`, optional `programme, year, phone`; a template is on the page). Each person's page assigns a **card** (tap it on a device, or type the UID) and **enrolls fingerprints** per device. |
+| People | Students, instructors and admins: add one, or **import students from CSV** (`full_name, email, programme`, optional `year, phone`; a template is on the page). Registration numbers (`2026/BSE/001`) and staff numbers (`STF/001`) are generated automatically; department and programme are chosen from a list. Each person's page assigns a **card** (tap it on a device, or type the UID) and **enrolls fingerprints** per device. |
 | Courses | Code (typed on the keypad), name, instructor, enrolled students (pick or paste reg numbers), and per-course settings that override the global ones. |
 | Timetable | Weekly grid per room. A room can't be double-booked. |
 | Proxy review | Failed fingerprint checks with the evidence (whose finger matched, why the check was asked for). **Confirm** counts the class as absent; **clear** restores it and lifts the card flag. Both need a note and are audit-logged. |
