@@ -8,6 +8,7 @@ static Adafruit_Fingerprint sensor(&Serial2);
 static bool ok = false;
 static bool waitRelease = false;
 static uint32_t lastTouch = 0;
+static void (*readingHook)() = nullptr;
 
 uint32_t lastTouchMs() { return lastTouch; }
 
@@ -21,6 +22,7 @@ const char* errorText(uint8_t c) {
     case FINGERPRINT_FEATUREFAIL: return "No features found";
     case FINGERPRINT_NOMATCH: return "No match";
     case FINGERPRINT_NOTFOUND: return "Not found";
+    case FINGERPRINT_INVALIDIMAGE: return "Invalid image";
     case FINGERPRINT_ENROLLMISMATCH: return "Fingers did not match";
     case FINGERPRINT_BADLOCATION: return "Bad slot number";
     case FINGERPRINT_FLASHERR: return "Sensor flash error";
@@ -48,40 +50,50 @@ int templateCount() {
   return sensor.getTemplateCount() == FINGERPRINT_OK ? sensor.templateCount : -1;
 }
 
+void setReadingHook(void (*hook)()) { readingHook = hook; }
+
+// One touch = up to FP_TRIES captures while the finger stays on the glass: a partial or
+// smudged image is read again instead of failing (the old code gave up after one image and
+// then waited for the finger to be lifted, which looked like "nothing happens").
 Result poll() {
   Result res;
   if (!ok) return res;
-  const uint8_t r = sensor.getImage();
+  uint32_t t0 = millis();
+  uint8_t r = sensor.getImage();
   if (r == FINGERPRINT_NOFINGER) {
     waitRelease = false;
     return res;
   }
   lastTouch = millis();
   if (waitRelease) return res;
-  if (r != FINGERPRINT_OK) {
-    res.kind = Kind::Error;
-    res.error = errorText(r);
-    return res;
+  if (readingHook) readingHook();  // "Reading finger" on the LCD at once
+  waitRelease = true;              // one result per touch
+
+  uint8_t last = r;
+  for (int attempt = 1; attempt <= FP_TRIES; attempt++) {
+    if (attempt > 1) {
+      t0 = millis();
+      r = sensor.getImage();
+      if (r == FINGERPRINT_NOFINGER) break;  // lifted: report what we have
+    }
+    uint8_t t = r == FINGERPRINT_OK ? sensor.image2Tz(1) : r;
+    if (t == FINGERPRINT_OK) t = sensor.fingerSearch();
+    last = t;
+    Serial.printf("[FP] try %d: %s (code 0x%02X, slot %d, conf %d, %u ms)\n", attempt, errorText(t), t,
+                  t == FINGERPRINT_OK ? (int)sensor.fingerID : -1, t == FINGERPRINT_OK ? (int)sensor.confidence : 0,
+                  (unsigned)(millis() - t0));
+    if (t == FINGERPRINT_OK) {
+      res.kind = Kind::Match;
+      res.slot = sensor.fingerID;
+      res.confidence = sensor.confidence;
+      return res;
+    }
   }
-  waitRelease = true;
-  uint8_t t = sensor.image2Tz(1);
-  if (t != FINGERPRINT_OK) {
-    // a smudged image: let the person try again at once
-    waitRelease = false;
-    res.kind = Kind::Error;
-    res.error = errorText(t);
-    return res;
-  }
-  t = sensor.fingerSearch();
-  if (t == FINGERPRINT_OK) {
-    res.kind = Kind::Match;
-    res.slot = sensor.fingerID;
-    res.confidence = sensor.confidence;
-  } else if (t == FINGERPRINT_NOTFOUND) {
+  if (last == FINGERPRINT_NOTFOUND) {
     res.kind = Kind::NoMatch;
   } else {
     res.kind = Kind::Error;
-    res.error = errorText(t);
+    res.error = errorText(last);
   }
   return res;
 }

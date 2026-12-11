@@ -537,6 +537,10 @@ static void testMenu() {
           lcd_ui::line(1, "No match");
           lcd_ui::line(2, "");
           feedback::beep(2);
+        } else if (r.kind == fp::Kind::Error) {
+          lcd_ui::line(1, "Not read:");
+          lcd_ui::line(2, r.error);
+          feedback::beep(2);
         }
         for (int i = 0; i < 20; i++) tick();
       }
@@ -753,6 +757,22 @@ static void otaBegin() {
 
 static String okText(const char* name, bool ok) { return pad10(String(name) + (ok ? " OK" : " ERR")); }
 
+// A finger was just detected; reading and matching it takes about a second, so say so at once.
+static void onFingerReading() {
+  switch (st) {
+    case St::Idle:
+    case St::Result:
+      lcd_ui::show("", "Reading finger...", "Hold still", "");
+      break;
+    case St::Verify:
+    case St::MenuFinger:
+      lcd_ui::line(3, "Reading finger...");
+      break;
+    default:
+      break;
+  }
+}
+
 void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(100);
@@ -765,6 +785,7 @@ void setup() {
   const bool rtcOk = rtc_time::begin();
   const bool rfidOk = rfid::begin();
   const bool fpOk = fp::begin();
+  fp::setReadingHook(onFingerReading);
   storage::begin();
   keypad_in::begin();
 
@@ -819,6 +840,9 @@ void setup() {
 }
 
 void loop() {
+  static uint32_t tLoop = 0;
+  if (tLoop && millis() - tLoop > 1500) Serial.printf("[LOOP] stalled %lu ms\n", (unsigned long)(millis() - tLoop));
+  tLoop = millis();
   if (api::wifiUp()) {
     if (!otaStarted) otaBegin();
     ArduinoOTA.handle();
@@ -847,6 +871,10 @@ void loop() {
         }
         if (r.kind == fp::Kind::NoMatch) {
           showResult("Finger not found", "Try again or", "tap your card", "", "red", 2);
+          return;
+        }
+        if (r.kind == fp::Kind::Error) {
+          showResult("Finger not read", "Press it flat", "and try again", "", "red", 1);
           return;
         }
       }
@@ -903,6 +931,9 @@ void loop() {
           vctx.hadNoMatch = true;  // smudge or wrong finger: let them try until the time is up
           vctx.shownS = -1;
           feedback::beep(1);
+        } else if (r.kind == fp::Kind::Error) {
+          vctx.shownS = -1;  // not read at all: not a mismatch, just try again
+          feedback::beep(1);
         }
       }
       return;
@@ -927,6 +958,8 @@ void loop() {
       const fp::Result r = fp::poll();
       if (r.kind == fp::Kind::NoMatch) {
         showResult("Finger not found", "Try again", "", "", "red", 2);
+      } else if (r.kind == fp::Kind::Error) {
+        showResult("Finger not read", "Press it flat", "and try again", "", "red", 1);
       } else if (r.kind == fp::Kind::Match) {
         feedback::led(feedback::Led::None);
         const offline::Person* p = offline::bySlot(r.slot);

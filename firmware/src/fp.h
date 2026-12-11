@@ -18,9 +18,13 @@ bool present();
 uint16_t capacity();
 int templateCount();       // -1 on error
 
-// Call often. Returns None while no finger is on the sensor. After a Match/NoMatch the
-// finger must be lifted before the next result (no repeated triggers).
+// Call often. Returns None while no finger is on the sensor. Once a finger is seen it is read
+// up to FP_TRIES times while it stays on the glass, then one result: Match, NoMatch (read well,
+// not enrolled) or Error (could not get a clear image). The finger must be lifted before the
+// next result (no repeated triggers).
 Result poll();
+// Called as soon as a finger is detected, before the (slow) reading: show "Reading finger".
+void setReadingHook(void (*hook)());
 // millis() of the last poll that saw a finger on the glass (0 = never).
 uint32_t lastTouchMs();
 
